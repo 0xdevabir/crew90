@@ -1,0 +1,5 @@
+# pnpm 11 refuses to install until every package with an install script is ruled on.
+allowBuilds:
+  esbuild: true
+  sharp: false
+  unrs-resolver: true
