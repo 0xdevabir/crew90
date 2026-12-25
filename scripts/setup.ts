@@ -1,3 +1,7 @@
-import { mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { prepareDb } from "../src/lib/db/prepare";
+import { databaseUrl } from "../src/lib/env";
 
-mkdirSync("data", { recursive: true });
+if (existsSync(".env")) process.loadEnvFile(".env");
+const db = await prepareDb(databaseUrl());
+db.$client.close();

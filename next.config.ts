@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   serverExternalPackages: ["@libsql/client"],
+  // CSV files up to 5 MB are sent to a server action.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   turbopack: { root: import.meta.dirname },
   async headers() {
     return [

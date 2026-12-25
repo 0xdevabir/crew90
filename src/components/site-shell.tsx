@@ -13,6 +13,8 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Link className="link" href="/check">Free check</Link>
             <Link className="link" href="/method">How it counts</Link>
+            <Link className="link" href="/login">Log in</Link>
+            <Link className="btn btn-small" href="/signup">Create account</Link>
           </nav>
         </div>
       </header>
