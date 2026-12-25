@@ -17,7 +17,9 @@ function fits(area: AreaDays, days: Day[]): boolean {
   if (!days.length) return true;
   const added = new DaySet(days.filter((d) => !area.days.has(d)));
   const wanted = new Set(days);
-  const total = (d: Day) => used(area, d) + added.between(d - WINDOW + 1, d);
+  const endings = added.toArray().flatMap((day) => { const after = area.releasedAfter?.(day) ?? null; return after === null ? [] : [{ day, after }]; });
+  const total = (d: Day) => used(area, d) + added.between(d - WINDOW + 1, d)
+    - endings.filter((e) => d > e.after && e.day > d - WINDOW && e.day <= d).length;
   for (const d of days) if (total(d) > LIMIT) return false;
   const first = added.first();
   if (first === null) return true;
@@ -44,6 +46,7 @@ function before(area: AreaDays, day: Day): AreaDays {
   return {
     days: new DaySet(area.days.toArray().filter((d) => d < day)),
     releases: area.releases.map((r) => ({ after: r.after, days: new DaySet(r.days.toArray().filter((d) => d < day)) })),
+    releasedAfter: area.releasedAfter,
   };
 }
 

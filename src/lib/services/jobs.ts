@@ -3,7 +3,7 @@ import { t } from "../db";
 import type { StaySource } from "../db/schema";
 import { InputError, NotFoundError } from "../errors";
 import { newId } from "../id";
-import { legsError, ownDatesFit, shiftJob, type PlanJob, type PlanLeg } from "../plan";
+import { legsError, ownDatesFit, shiftJob, type Edit, type PlanJob, type PlanLeg } from "../plan";
 import type { CountryCode } from "../rules";
 import { stayError } from "../stay-check";
 import { ownPerson, roleByName } from "./people";
@@ -150,6 +150,22 @@ export async function unassign(ctx: Ctx, id: string): Promise<void> {
   const { row } = await ownAssignment(ctx, id);
   if (row.doneAt) throw new InputError("Actual dates are recorded. Use “Go back to the planned dates” first.");
   await ctx.db.delete(t.assignments).where(eq(t.assignments.id, id));
+}
+
+/** Someone else takes this place on the job, with the same dates. */
+export async function swap(ctx: Ctx, id: string, personId: string): Promise<void> {
+  const { row, job } = await ownAssignment(ctx, id);
+  const person = await ownPerson(ctx, personId);
+  if (row.doneAt) throw new InputError("Actual dates are recorded, so this place cannot change hands.");
+  if (person.archivedAt) throw new InputError("This person is archived. Bring them back to the crew first.");
+  if (job.assignments.some((a) => a.personId === personId)) throw new InputError(`${person.displayName} is already on this job.`);
+  await ctx.db.update(t.assignments).set({ personId }).where(eq(t.assignments.id, id));
+}
+
+/** One change made on the board or from a suggested fix. */
+export function applyToPlan(ctx: Ctx, edit: Edit): Promise<void> {
+  if (edit.kind === "move") return moveJob(ctx, edit.jobId, edit.days);
+  return edit.kind === "swap" ? swap(ctx, edit.assignmentId, edit.personId) : setOwnDates(ctx, edit.assignmentId, edit.arrive, edit.depart);
 }
 
 export async function setOwnDates(ctx: Ctx, id: string, arrive: string | null, depart: string | null): Promise<void> {

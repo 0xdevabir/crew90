@@ -8,7 +8,7 @@ import { ResultNotices } from "@/components/notices";
 import { DateStepper, WindowDetailTable } from "@/components/window-panel";
 import { stayTitles, type PlanPerson } from "@/lib/plan";
 import { parseDay, WINDOW } from "@/lib/rules";
-import { JobsOfPerson, type PanelProps } from "./panels";
+import { JobsOfPerson, PersonFixes, type PanelProps } from "./panels";
 
 /** The board on a phone: who has a problem and when, then that person's days from top to bottom. */
 export function PhoneList({ ids, ...shared }: PanelProps & { ids: string[] }) {
@@ -24,7 +24,7 @@ export function PhoneList({ ids, ...shared }: PanelProps & { ids: string[] }) {
   );
 }
 
-function PhonePerson({ plan, results, links, person }: PanelProps & { person: PlanPerson }) {
+function PhonePerson({ plan, results, links, onEdit, person }: PanelProps & { person: PlanPerson }) {
   const result = results.get(person.id)!;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -48,6 +48,7 @@ function PhonePerson({ plan, results, links, person }: PanelProps & { person: Pl
         {open && (
           <div className="space-y-4 border-t border-dashed border-line px-3 pt-3 pb-5">
             {result.checks.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-sm">{result.checks.map((c) => <li key={c.code}>{c.text}</li>)}</ul>}
+            {result.label === "over" && <PersonFixes plan={plan} person={person} onEdit={onEdit} />}
             <DateStepper day={day} onDay={setChosen} min={today - WINDOW} max={today + 2 * WINDOW} id={`phone-${person.id}`} />
             <WindowDetailTable result={result} day={day} titles={titles} />
             <JobsOfPerson plan={plan} person={person} />

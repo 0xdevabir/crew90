@@ -63,6 +63,8 @@ export type AreaDays = {
    * for dates after `after`.
    */
   releases: { after: Day; days: DaySet }[];
+  /** The date after which a day added here would stop counting, or null when it never does early. */
+  releasedAfter?: (day: Day) => Day | null;
 };
 
 export type ExemptionUse = "excluded" | "flag";
@@ -125,6 +127,15 @@ function coversCountry(e: Exemption, config: RuleConfig): boolean {
   return e.type === "bilateral_agreement" && !config.bilateralDaysCount;
 }
 
+/** U3 "exclude": a counted day spent during a permit stops counting when the last permit valid that day ends. */
+function releasedAfter(day: Day, exemptions: ParsedExemption[], config: RuleConfig): Day | null {
+  if (config.permitOtherCountryDays !== "exclude") return null;
+  const ends = exemptions
+    .filter((e) => (e.type === "residence_permit" || e.type === "long_stay_visa") && day >= e.start && day <= e.end)
+    .map((e) => e.end);
+  return ends.length ? Math.max(...ends) : null;
+}
+
 export function buildPresence(input: PersonInput, options: PresenceOptions): Presence {
   const config = options.config ?? DEFAULT_CONFIG;
   const cyprusJoins = config.cyprusJoins === null ? null : parseDay(config.cyprusJoins);
@@ -181,15 +192,8 @@ export function buildPresence(input: PersonInput, options: PresenceOptions): Pre
       continue;
     }
     counted.push(day);
-    if (config.permitOtherCountryDays === "exclude") {
-      const ends = exemptions
-        .filter((e) => (e.type === "residence_permit" || e.type === "long_stay_visa") && day >= e.start && day <= e.end)
-        .map((e) => e.end);
-      if (ends.length) {
-        const after = Math.max(...ends);
-        releaseDays.set(after, [...(releaseDays.get(after) ?? []), day]);
-      }
-    }
+    const after = releasedAfter(day, exemptions, config);
+    if (after !== null) releaseDays.set(after, [...(releaseDays.get(after) ?? []), day]);
   }
   const cyprusCounted = everyDayExempt ? [] : [...cyprus].filter((d) => !exemptOn(d, ["CY"], exemptions, config));
 
@@ -197,6 +201,7 @@ export function buildPresence(input: PersonInput, options: PresenceOptions): Pre
     schengen: {
       days: new DaySet(counted),
       releases: [...releaseDays].map(([after, days]) => ({ after, days: new DaySet(days) })),
+      ...(config.permitOtherCountryDays === "exclude" && { releasedAfter: (day: Day) => releasedAfter(day, exemptions, config) }),
     },
     cyprus: { days: new DaySet(cyprusCounted), releases: [] },
     excluded: excluded.sort((a, b) => a - b),

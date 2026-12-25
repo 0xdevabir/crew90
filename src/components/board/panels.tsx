@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
+import { FixList } from "@/components/fix-list";
 import { LabelChip } from "@/components/label-chip";
 import { ResultNotices } from "@/components/notices";
 import { WindowDetailTable } from "@/components/window-panel";
-import { clashesOf, jobEnd, jobsOf, jobStart, needsOf, segmentsOf, stayTitles, type Clash, type Plan, type PlanJob, type PlanPerson } from "@/lib/plan";
+import { clashesOf, fixesFor, jobAddsBreach, jobEnd, jobsOf, jobStart, needsOf, segmentsOf, stayTitles, type Clash, type Edit, type Plan, type PlanJob, type PlanPerson } from "@/lib/plan";
 import { countryName, LABELS, LIMIT, longDate, maxStay, parseDay, rangeText, shortDate, type Day, type Include, type PersonResult } from "@/lib/rules";
 import type { overFirst } from "./board";
 
-export type PanelProps = { plan: Plan; results: Map<string, PersonResult>; day: Day; onDay: (d: Day) => void; links: boolean; include: Include };
+export type PanelProps = {
+  plan: Plan; results: Map<string, PersonResult>; day: Day; onDay: (d: Day) => void; onEdit: (edit: Edit) => void; links: boolean; include: Include;
+};
 
 const range = (from: string, to: string) => rangeText(parseDay(from), parseDay(to));
 
@@ -24,7 +28,20 @@ export function causeOf(plan: Plan, person: PlanPerson, day: Day): PlanJob | und
     && segmentsOf(job.legs, assignment).some((s) => parseDay(s.from) <= day && day <= parseDay(s.to)))?.job;
 }
 
-export function PersonPanel({ plan, results, day, person, onJob, links }: PanelProps & { person: PlanPerson; onJob: (id: string) => void }) {
+/** Suggestions for the first job that takes this person over. Works on every date in the plan, planned jobs included. */
+export function PersonFixes({ plan, person, onEdit }: Pick<PanelProps, "plan" | "onEdit"> & { person: PlanPerson }) {
+  const found = useMemo(() => {
+    const cause = jobsOf(plan.jobs, person.id).sort((a, b) => (jobStart(a.job) < jobStart(b.job) ? -1 : 1)).find(({ job, assignment }) => jobAddsBreach(plan, job, assignment));
+    return cause && { ...cause, fixes: fixesFor(plan, cause.job, cause.assignment) };
+  }, [plan, person]);
+  if (!found) return <p className="text-sm">No change to one job clears this. The days come from recorded stays, or from two jobs on the same dates.</p>;
+  return (
+    <FixList job={found.job} fixes={found.fixes} person={person} role={plan.roles.find((r) => r.id === person.roleId)?.name}
+      apply={(edit, text, label) => <button type="button" className="btn btn-small shrink-0" aria-label={label} onClick={() => onEdit(edit)}>{text}</button>} />
+  );
+}
+
+export function PersonPanel({ plan, results, day, person, onJob, onEdit, links }: PanelProps & { person: PlanPerson; onJob: (id: string) => void }) {
   const result = results.get(person.id)!;
   const role = plan.roles.find((r) => r.id === person.roleId)?.name;
   const clashes = clashesOf(plan.jobs, person.id);
@@ -42,6 +59,7 @@ export function PersonPanel({ plan, results, day, person, onJob, links }: PanelP
         {result.checks.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">{result.checks.map((c) => <li key={c.code}>{c.text}</li>)}</ul>}
         {clashes.map((c) => <p key={c.a.id + c.b.id} className="mt-1 text-sm font-medium">{clashText(c)}.</p>)}
       </div>
+      {result.label === "over" && <PersonFixes plan={plan} person={person} onEdit={onEdit} />}
       <WindowDetailTable result={result} day={day} titles={stayTitles(person, plan.jobs)} />
       <StayFrom result={result} day={day} />
       <JobsOfPerson plan={plan} person={person} onJob={onJob} />

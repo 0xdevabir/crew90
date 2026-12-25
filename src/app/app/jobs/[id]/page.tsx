@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Submit } from "@/components/form/action-form";
+import { FixList } from "@/components/fix-list";
 import { LabelChip } from "@/components/label-chip";
 import { ResultNotices } from "@/components/notices";
 import {
-  clashesOf, evaluateOne, evaluatePlan, jobEnd, jobStart, needsOf, personInput, segmentsOf, withPerson, type Clash, type Plan, type PlanJob, type PlanPerson,
+  clashesOf, evaluateOne, evaluatePlan, fixesFor, jobAddsBreach, jobEnd, jobStart, needsOf, personInput, segmentsOf, withPerson, type Clash, type Plan, type PlanJob, type PlanPerson,
 } from "@/lib/plan";
 import { LABELS, longDate, parseDay, rangeText } from "@/lib/rules";
 import { or404, requireWorkspace } from "@/lib/server";
 import { ownJob } from "@/lib/services/jobs";
 import { loadPlan } from "@/lib/services/plan";
-import { assignAction, deleteJobAction } from "../actions";
+import { assignAction, deleteJobAction, editPlanAction } from "../actions";
 import { JobForm } from "../job-form";
 import { OwnDates, RecordActual, Remove, Reopen } from "./crew-forms";
 import { JobTimeline } from "./job-timeline";
@@ -53,6 +54,7 @@ export default async function JobPage({ params }: Props) {
   const needs = needsOf(plan, job);
   const crew = job.assignments.map((a) => ({ a, person: people.get(a.personId)!, result: results.get(a.personId)! }));
   const others = candidates(plan, job);
+  const toFix = crew.filter(({ a, result }) => result.label === "over" && jobAddsBreach(plan, job, a));
   const settings = { today: plan.today, margin: plan.margin, config: plan.config };
   const started = jobStart(job) <= plan.today;
   return (
@@ -120,6 +122,24 @@ export default async function JobPage({ params }: Props) {
             )}
             <div className="mt-4"><ResultNotices exemptions={crew.some((c) => c.person.exemptions.length > 0)} /></div>
           </section>
+
+          {toFix.length > 0 && (
+            <section className="panel space-y-5 p-4 sm:p-5">
+              <h2>Who goes over because of this job</h2>
+              {toFix.map(({ a, person, result }) => (
+                <div key={a.id}>
+                  <p className="mb-2"><span className="font-medium">{person.name}.</span> {result.headline}</p>
+                  <FixList job={job} person={person} role={plan.roles.find((r) => r.id === person.roleId)?.name} fixes={fixesFor(plan, job, a)}
+                    apply={(edit, text, label) => (
+                      <ActionForm action={editPlanAction} className="shrink-0">
+                        <input type="hidden" name="edit" value={JSON.stringify(edit)} />
+                        <Submit className="btn btn-small">{text}<span className="sr-only">. {label}</span></Submit>
+                      </ActionForm>
+                    )} />
+                </div>
+              ))}
+            </section>
+          )}
 
           {crew.length > 0 && (
             <section className="panel p-4 sm:p-5">

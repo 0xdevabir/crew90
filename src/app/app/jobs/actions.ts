@@ -7,7 +7,7 @@ import { STAY_SOURCES } from "@/lib/db/schema";
 import type { FormState } from "@/lib/form-state";
 import * as s from "@/lib/schemas";
 import { requireWorkspace, runForm } from "@/lib/server";
-import { addJob, assign, deleteJob, moveJob, recordActual, reopen, setOwnDates, unassign, updateJob } from "@/lib/services/jobs";
+import { addJob, applyToPlan, assign, deleteJob, recordActual, reopen, setOwnDates, unassign, updateJob } from "@/lib/services/jobs";
 
 const date = z.string().max(10);
 const jobForm = z.object({
@@ -56,8 +56,14 @@ async function change<S extends z.ZodType>(schema: S, form: FormData, work: (ctx
   });
 }
 
-export async function moveJobAction(_: FormState, form: FormData): Promise<FormState> {
-  return change(z.object({ id: s.recordId, days: z.coerce.number().int().min(-1100).max(1100) }), form, (ctx, { id, days }) => moveJob(ctx, id, days));
+const edit = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("move"), jobId: s.recordId, days: z.number().int().min(-1100).max(1100) }),
+  z.object({ kind: z.literal("swap"), assignmentId: s.recordId, personId: s.recordId }),
+  z.object({ kind: z.literal("dates"), assignmentId: s.recordId, arrive: s.isoDate().nullable(), depart: s.isoDate().nullable() }),
+]);
+
+export async function editPlanAction(_: FormState, form: FormData): Promise<FormState> {
+  return change(z.object({ edit: s.json(edit) }), form, (ctx, input) => applyToPlan(ctx, input.edit));
 }
 
 export async function assignAction(_: FormState, form: FormData): Promise<FormState> {

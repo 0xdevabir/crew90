@@ -3,15 +3,17 @@
 import { useMemo, useState } from "react";
 import { Timeline, TimelineLegend, type TimelineJob, type TimelineRow } from "@/components/timeline";
 import { DateStepper } from "@/components/window-panel";
-import { assignmentStays, evaluatePlan, jobEnd, jobsOf, jobStart, shiftJob, stayTitles, wholeJob, type Plan } from "@/lib/plan";
+import {
+  assignmentStays, evaluatePlan, findAssignment, jobEnd, jobsOf, jobStart, oppositeOf, shiftJob, stayTitles, wholeJob, type Edit, type Plan,
+} from "@/lib/plan";
 import { areaOn, LABELS, LIMIT, longDate, parseDay, WINDOW, type Day, type Include, type PersonResult } from "@/lib/rules";
 import { JobPanel, Overview, PersonPanel } from "./panels";
 import { PhoneList } from "./phone-list";
 
 export type BoardProps = {
   plan: Plan;
-  /** Saves the move. The board already shows it. */
-  onMove: (jobId: string, days: number) => void;
+  /** Saves the change. The plan passed back in should already include it. */
+  onEdit: (edit: Edit) => void;
   error?: string | null;
   /** Links to the pages behind a person or a job. Left out on the landing page. */
   links?: boolean;
@@ -42,12 +44,24 @@ export function overFirst(plan: Plan, results: Map<string, PersonResult>) {
   }).sort((a, b) => a.day - b.day);
 }
 
-export function Board({ plan: saved, onMove, error, links = true, heading: Heading = "h1" }: BoardProps) {
+function describe(plan: Plan, edit: Edit): string {
+  if (edit.kind === "move") {
+    const n = Math.abs(edit.days);
+    return `Moved ${plan.jobs.find((j) => j.id === edit.jobId)?.name} ${n} ${n === 1 ? "day" : "days"} ${edit.days > 0 ? "later" : "earlier"}.`;
+  }
+  const name = (id?: string) => plan.people.find((p) => p.id === id)?.name;
+  const at = findAssignment(plan.jobs, edit.assignmentId);
+  return edit.kind === "swap"
+    ? `${name(edit.personId)} replaces ${name(at?.assignment.personId)} on ${at?.job.name}.`
+    : `${name(at?.assignment.personId)} leaves ${at?.job.name} on ${edit.depart ? longDate(parseDay(edit.depart)) : "the last day"}.`;
+}
+
+export function Board({ plan: saved, onEdit, error, links = true, heading: Heading = "h1" }: BoardProps) {
   const [drag, setDrag] = useState<{ id: string; days: number } | null>(null);
   const [include, setInclude] = useState<Include>("all");
   const [zoom, setZoom] = useState(0);
   const [role, setRole] = useState("");
-  const [undo, setUndo] = useState<{ id: string; days: number } | null>(null);
+  const [undo, setUndo] = useState<{ back: Edit; text: string } | null>(null);
   const [sort, setSort] = useState<Sort>("problems");
 
   const plan = useMemo(() => (drag ? { ...saved, jobs: saved.jobs.map((j) => (j.id === drag.id ? shiftJob(j, drag.days) : j)) } : saved), [saved, drag]);
@@ -99,11 +113,19 @@ export function Board({ plan: saved, onMove, error, links = true, heading: Headi
     const crew = new Set(j.assignments.map((a) => a.personId));
     setDay(over.find((o) => crew.has(o.person.id))?.day ?? parseDay(jobEnd(j)));
   };
-  const move = (id: string, days: number) => {
-    if (!days) return;
-    onMove(id, days);
-    setUndo((u) => { const total = days + (u?.id === id ? u.days : 0); return total ? { id, days: total } : null; });
+  const change = (edit: Edit) => {
+    onEdit(edit);
+    const last = undo?.back;
+    if (edit.kind === "move" && last?.kind === "move" && last.jobId === edit.jobId) {
+      // Several small moves of one job are undone together.
+      const days = edit.days - last.days;
+      setUndo(days ? { back: { ...edit, days: -days }, text: describe(saved, { ...edit, days }) } : null);
+      return;
+    }
+    const back = oppositeOf(saved, edit);
+    setUndo(back && { back, text: describe(saved, edit) });
   };
+  const move = (jobId: string, days: number) => { if (days) change({ kind: "move", jobId, days }); };
   const dragJob = (id: string, days: number, done: boolean) => {
     if (!done) { setDrag({ id, days }); if (job?.id !== id) setSelection({ kind: "job", id }); return; }
     setDrag(null);
@@ -111,8 +133,7 @@ export function Board({ plan: saved, onMove, error, links = true, heading: Headi
   };
 
   const checks = plan.people.filter((p) => results.get(p.id)!.label === "check").length;
-  const undone = undo && plan.jobs.find((j) => j.id === undo.id);
-  const shared = { plan, results, day: shownDay, onDay: setDay, links, include };
+  const shared = { plan, results, day: shownDay, onDay: setDay, onEdit: change, links, include };
 
   return (
     <div>
@@ -130,9 +151,15 @@ export function Board({ plan: saved, onMove, error, links = true, heading: Headi
         <Choice label="Count" value={include} onChange={(v) => setInclude(v as Include)} options={[["all", "All jobs"], ["confirmed", "Confirmed only"]]} />
       </div>
 
-      <div className="mt-4 md:hidden"><PhoneList {...shared} ids={rows.map((r) => r.id)} /></div>
+      <p role="status" className="mt-1 min-h-6">
+        {error ? <span className="font-medium text-over">{error}</span> : undo && !drag && (
+          <>{undo.text} <button type="button" className="link" onClick={() => { onEdit(undo.back); setUndo(null); }}>Undo</button></>
+        )}
+      </p>
 
-      <div className="mt-4 hidden md:block">
+      <div className="mt-2 md:hidden"><PhoneList {...shared} ids={rows.map((r) => r.id)} /></div>
+
+      <div className="mt-2 hidden md:block">
         <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <DateStepper day={shownDay} onDay={setDay} min={from} max={to} id="board-date" />
           <Choice label="Show" value={String(zoom)} onChange={(v) => setZoom(Number(v))} options={ZOOM.map(([name], i) => [String(i), name])} />
@@ -151,11 +178,6 @@ export function Board({ plan: saved, onMove, error, links = true, heading: Headi
               </select>
             </label>
           )}
-          <p role="status" className="min-h-6 text-sm">
-            {error ? <span className="font-medium text-over">{error}</span> : undone && !drag && (
-              <>Moved {undone.name} {Math.abs(undo.days)} {Math.abs(undo.days) === 1 ? "day" : "days"} {undo.days > 0 ? "later" : "earlier"}. <button type="button" className="link" onClick={() => { onMove(undo.id, -undo.days); setUndo(null); }}>Undo</button></>
-            )}
-          </p>
         </div>
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="min-w-0">
