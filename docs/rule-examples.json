@@ -1,0 +1,903 @@
+{
+ "rule": {
+  "limitDays": 90,
+  "windowDays": 180
+ },
+ "note": "Computed by a script on 2026-12-25 and cross-checked by a second implementation. XS = Schengen, country unknown. Dates are inclusive. maxStayFrom ignores stays on or after the entry date; the ProtectLater variants keep later stays free of new breaches.",
+ "cases": [
+  {
+   "id": "E01",
+   "title": "Same-day trip counts as one day",
+   "stays": [
+    {
+     "country": "FR",
+     "from": "2027-03-10",
+     "to": "2027-03-10"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 1,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-03-10": {
+      "windowStart": "2026-09-12",
+      "used": 1
+     },
+     "2027-09-05": {
+      "windowStart": "2027-03-10",
+      "used": 1
+     },
+     "2027-09-06": {
+      "windowStart": "2027-03-11",
+      "used": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "E02",
+   "title": "Entry day and exit day both count",
+   "stays": [
+    {
+     "country": "DE",
+     "from": "2027-03-01",
+     "to": "2027-03-10"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 10,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-03-01": {
+      "windowStart": "2026-09-03",
+      "used": 1
+     },
+     "2027-03-10": {
+      "windowStart": "2026-09-12",
+      "used": 10
+     },
+     "2027-03-11": {
+      "windowStart": "2026-09-13",
+      "used": 10
+     }
+    }
+   }
+  },
+  {
+   "id": "E03",
+   "title": "Exactly 90 days in a row is allowed",
+   "stays": [
+    {
+     "country": "ES",
+     "from": "2027-01-01",
+     "to": "2027-03-31"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 90,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-03-31": {
+      "windowStart": "2026-10-03",
+      "used": 90
+     }
+    },
+    "maxStayFrom": {
+     "2027-01-01": {
+      "days": 90,
+      "lastDay": "2027-03-31"
+     }
+    }
+   }
+  },
+  {
+   "id": "E04",
+   "title": "The 91st day is the first breach",
+   "stays": [
+    {
+     "country": "ES",
+     "from": "2027-01-01",
+     "to": "2027-04-02"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 92,
+    "breachRanges": [
+     {
+      "from": "2027-04-01",
+      "to": "2027-04-02"
+     }
+    ],
+    "breachDays": 2,
+    "firstBreach": "2027-04-01",
+    "count": {
+     "2027-03-31": {
+      "windowStart": "2026-10-03",
+      "used": 90
+     },
+     "2027-04-01": {
+      "windowStart": "2026-10-04",
+      "used": 91
+     },
+     "2027-04-02": {
+      "windowStart": "2026-10-05",
+      "used": 92
+     }
+    }
+   }
+  },
+  {
+   "id": "E05",
+   "title": "After 90 days in, 90 full days out gives a fresh 90",
+   "stays": [
+    {
+     "country": "ES",
+     "from": "2027-01-01",
+     "to": "2027-03-31"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 90,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {},
+    "maxStayFrom": {
+     "2027-06-29": {
+      "days": 0,
+      "lastDay": null
+     },
+     "2027-06-30": {
+      "days": 90,
+      "lastDay": "2027-09-27"
+     }
+    },
+    "earliestEntry": [
+     {
+      "from": "2027-04-01",
+      "length": 1,
+      "date": "2027-06-30"
+     },
+     {
+      "from": "2027-04-01",
+      "length": 90,
+      "date": "2027-06-30"
+     }
+    ]
+   }
+  },
+  {
+   "id": "E06",
+   "title": "Returning one day too early breaches on the entry day",
+   "stays": [
+    {
+     "country": "ES",
+     "from": "2027-01-01",
+     "to": "2027-03-31"
+    },
+    {
+     "country": "IT",
+     "from": "2027-06-29",
+     "to": "2027-07-02"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 94,
+    "breachRanges": [
+     {
+      "from": "2027-06-29",
+      "to": "2027-07-02"
+     }
+    ],
+    "breachDays": 4,
+    "firstBreach": "2027-06-29",
+    "count": {
+     "2027-06-29": {
+      "windowStart": "2027-01-01",
+      "used": 91
+     },
+     "2027-06-30": {
+      "windowStart": "2027-01-02",
+      "used": 91
+     },
+     "2027-07-02": {
+      "windowStart": "2027-01-04",
+      "used": 91
+     }
+    }
+   }
+  },
+  {
+   "id": "E07",
+   "title": "Several trips add up; 90 minus days used is not the allowed stay",
+   "stays": [
+    {
+     "country": "FR",
+     "from": "2027-01-10",
+     "to": "2027-02-08"
+    },
+    {
+     "country": "DE",
+     "from": "2027-03-01",
+     "to": "2027-04-19"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 80,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-04-19": {
+      "windowStart": "2026-10-22",
+      "used": 80
+     },
+     "2027-07-01": {
+      "windowStart": "2027-01-03",
+      "used": 80
+     }
+    },
+    "maxStayFrom": {
+     "2027-04-25": {
+      "days": 10,
+      "lastDay": "2027-05-04"
+     },
+     "2027-07-01": {
+      "days": 40,
+      "lastDay": "2027-08-09"
+     },
+     "2027-07-09": {
+      "days": 40,
+      "lastDay": "2027-08-17"
+     }
+    },
+    "earliestEntry": [
+     {
+      "from": "2027-04-20",
+      "length": 14,
+      "date": "2027-06-29"
+     }
+    ]
+   }
+  },
+  {
+   "id": "E08",
+   "title": "Leave and return on the same day: the shared day counts once",
+   "stays": [
+    {
+     "country": "FR",
+     "from": "2027-05-01",
+     "to": "2027-05-10"
+    },
+    {
+     "country": "FR",
+     "from": "2027-05-10",
+     "to": "2027-05-19"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 19,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-05-19": {
+      "windowStart": "2026-11-21",
+      "used": 19
+     }
+    }
+   }
+  },
+  {
+   "id": "E09",
+   "title": "Overlapping and nested records are merged, never added",
+   "stays": [
+    {
+     "country": "DE",
+     "from": "2027-05-01",
+     "to": "2027-05-20"
+    },
+    {
+     "country": "AT",
+     "from": "2027-05-15",
+     "to": "2027-05-25"
+    },
+    {
+     "country": "AT",
+     "from": "2027-05-17",
+     "to": "2027-05-18"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 25,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-05-25": {
+      "windowStart": "2026-11-27",
+      "used": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "E10",
+   "title": "Tour with a UK leg: travel days count, days only in the UK do not",
+   "stays": [
+    {
+     "country": "FR",
+     "from": "2027-09-01",
+     "to": "2027-09-05"
+    },
+    {
+     "country": "GB",
+     "from": "2027-09-05",
+     "to": "2027-09-08"
+    },
+    {
+     "country": "DE",
+     "from": "2027-09-08",
+     "to": "2027-09-12"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 10,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-09-05": {
+      "windowStart": "2027-03-10",
+      "used": 5
+     },
+     "2027-09-07": {
+      "windowStart": "2027-03-12",
+      "used": 5
+     },
+     "2027-09-08": {
+      "windowStart": "2027-03-13",
+      "used": 6
+     },
+     "2027-09-12": {
+      "windowStart": "2027-03-17",
+      "used": 10
+     }
+    }
+   }
+  },
+  {
+   "id": "E11",
+   "title": "Cyprus has its own separate count",
+   "stays": [
+    {
+     "country": "GR",
+     "from": "2027-02-01",
+     "to": "2027-04-11"
+    },
+    {
+     "country": "CY",
+     "from": "2027-04-12",
+     "to": "2027-05-31"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 70,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-04-11": {
+      "windowStart": "2026-10-14",
+      "used": 70
+     },
+     "2027-05-31": {
+      "windowStart": "2026-12-03",
+      "used": 70
+     }
+    },
+    "cyprusCount": {
+     "2027-04-11": 0,
+     "2027-05-31": 50
+    },
+    "maxStayFrom": {
+     "2027-06-01": {
+      "days": 20,
+      "lastDay": "2027-06-20"
+     }
+    }
+   }
+  },
+  {
+   "id": "E12",
+   "title": "What-if: Cyprus join date set to 2027-07-01 (assumption, not law)",
+   "config": {
+    "cyprusJoins": "2027-07-01"
+   },
+   "stays": [
+    {
+     "country": "CY",
+     "from": "2027-06-21",
+     "to": "2027-07-10"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 10,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-06-30": {
+      "windowStart": "2027-01-02",
+      "used": 0
+     },
+     "2027-07-10": {
+      "windowStart": "2027-01-12",
+      "used": 10
+     }
+    },
+    "cyprusCount": {
+     "2027-06-30": 10,
+     "2027-07-10": 10
+    }
+   }
+  },
+  {
+   "id": "E13",
+   "title": "Residence permit: days in the issuing country are left out, other Schengen days count",
+   "exemptions": [
+    {
+     "type": "residence_permit",
+     "country": "DE",
+     "from": "2026-09-01",
+     "to": "2027-08-31"
+    }
+   ],
+   "stays": [
+    {
+     "country": "DE",
+     "from": "2027-01-01",
+     "to": "2027-04-30"
+    },
+    {
+     "country": "FR",
+     "from": "2027-04-30",
+     "to": "2027-05-09"
+    },
+    {
+     "country": "DE",
+     "from": "2027-05-09",
+     "to": "2027-06-30"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 10,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-04-29": {
+      "windowStart": "2026-11-01",
+      "used": 0
+     },
+     "2027-05-09": {
+      "windowStart": "2026-11-11",
+      "used": 10
+     },
+     "2027-06-30": {
+      "windowStart": "2027-01-02",
+      "used": 10
+     }
+    },
+    "excludedDays": 171
+   }
+  },
+  {
+   "id": "E14",
+   "title": "Short stay starts the day after a permit expires",
+   "exemptions": [
+    {
+     "type": "residence_permit",
+     "country": "AT",
+     "from": "2026-08-01",
+     "to": "2027-07-31"
+    }
+   ],
+   "stays": [
+    {
+     "country": "AT",
+     "from": "2027-02-01",
+     "to": "2027-08-15"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 15,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-07-31": {
+      "windowStart": "2027-02-02",
+      "used": 0
+     },
+     "2027-08-01": {
+      "windowStart": "2027-02-03",
+      "used": 1
+     },
+     "2027-08-15": {
+      "windowStart": "2027-02-17",
+      "used": 15
+     }
+    },
+    "excludedDays": 181,
+    "maxStayFrom": {
+     "2027-08-01": {
+      "days": 90,
+      "lastDay": "2027-10-29"
+     }
+    }
+   }
+  },
+  {
+   "id": "E15",
+   "title": "Handbook example: 15 days alone, a month with EU spouse, 75 days left",
+   "exemptions": [
+    {
+     "type": "family_of_eu_citizen",
+     "from": "2027-01-16",
+     "to": "2027-02-15"
+    }
+   ],
+   "stays": [
+    {
+     "country": "AT",
+     "from": "2027-01-01",
+     "to": "2027-01-15"
+    },
+    {
+     "country": "PT",
+     "from": "2027-01-16",
+     "to": "2027-02-15"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 15,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-02-15": {
+      "windowStart": "2026-08-20",
+      "used": 15
+     }
+    },
+    "excludedDays": 31,
+    "maxStayFrom": {
+     "2027-02-16": {
+      "days": 75,
+      "lastDay": "2027-05-01"
+     }
+    }
+   }
+  },
+  {
+   "id": "E16",
+   "title": "Leap day 2028 is an ordinary counted day",
+   "stays": [
+    {
+     "country": "IT",
+     "from": "2028-01-01",
+     "to": "2028-03-31"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 91,
+    "breachRanges": [
+     {
+      "from": "2028-03-31",
+      "to": "2028-03-31"
+     }
+    ],
+    "breachDays": 1,
+    "firstBreach": "2028-03-31",
+    "count": {
+     "2028-03-30": {
+      "windowStart": "2027-10-03",
+      "used": 90
+     },
+     "2028-03-31": {
+      "windowStart": "2027-10-04",
+      "used": 91
+     }
+    },
+    "maxStayFrom": {
+     "2028-01-01": {
+      "days": 90,
+      "lastDay": "2028-03-30"
+     }
+    }
+   }
+  },
+  {
+   "id": "E17a",
+   "title": "Confirmed trips only",
+   "include": "confirmed",
+   "stays": [
+    {
+     "country": "NL",
+     "from": "2027-02-01",
+     "to": "2027-03-31",
+     "status": "confirmed"
+    },
+    {
+     "country": "BE",
+     "from": "2027-04-15",
+     "to": "2027-05-20",
+     "status": "planned"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 59,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-05-20": {
+      "windowStart": "2026-11-22",
+      "used": 59
+     }
+    }
+   }
+  },
+  {
+   "id": "E17b",
+   "title": "Same person, planned trips included",
+   "include": "all",
+   "stays": [
+    {
+     "country": "NL",
+     "from": "2027-02-01",
+     "to": "2027-03-31",
+     "status": "confirmed"
+    },
+    {
+     "country": "BE",
+     "from": "2027-04-15",
+     "to": "2027-05-20",
+     "status": "planned"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 95,
+    "breachRanges": [
+     {
+      "from": "2027-05-16",
+      "to": "2027-05-20"
+     }
+    ],
+    "breachDays": 5,
+    "firstBreach": "2027-05-16",
+    "count": {
+     "2027-05-14": {
+      "windowStart": "2026-11-16",
+      "used": 89
+     },
+     "2027-05-15": {
+      "windowStart": "2026-11-17",
+      "used": 90
+     },
+     "2027-05-16": {
+      "windowStart": "2026-11-18",
+      "used": 91
+     },
+     "2027-05-20": {
+      "windowStart": "2026-11-22",
+      "used": 95
+     }
+    }
+   }
+  },
+  {
+   "id": "E18",
+   "title": "A new trip can break a later trip already planned",
+   "stays": [
+    {
+     "country": "SE",
+     "from": "2027-06-01",
+     "to": "2027-08-09",
+     "status": "confirmed"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 70,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {},
+    "maxStayFrom": {
+     "2027-04-01": {
+      "days": 90,
+      "lastDay": "2027-06-29"
+     }
+    },
+    "maxStayFromProtectLater": {
+     "2027-04-01": {
+      "days": 20,
+      "lastDay": "2027-04-20"
+     }
+    },
+    "earliestEntryProtectLater": [
+     {
+      "from": "2027-04-01",
+      "length": 30,
+      "date": "2027-11-08"
+     }
+    ]
+   }
+  },
+  {
+   "id": "E19",
+   "title": "Bilateral agreement flag never changes the count",
+   "exemptions": [
+    {
+     "type": "bilateral_agreement",
+     "country": "PL",
+     "from": "2027-04-01",
+     "to": "2027-04-30"
+    }
+   ],
+   "stays": [
+    {
+     "country": "PL",
+     "from": "2027-01-01",
+     "to": "2027-04-05"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 95,
+    "breachRanges": [
+     {
+      "from": "2027-04-01",
+      "to": "2027-04-05"
+     }
+    ],
+    "breachDays": 5,
+    "firstBreach": "2027-04-01",
+    "count": {
+     "2027-03-31": {
+      "windowStart": "2026-10-03",
+      "used": 90
+     },
+     "2027-04-05": {
+      "windowStart": "2026-10-08",
+      "used": 95
+     }
+    }
+   }
+  },
+  {
+   "id": "E20",
+   "title": "Open stay (no exit recorded), checked on 2027-03-20",
+   "asOf": "2027-03-20",
+   "stays": [
+    {
+     "country": "HR",
+     "from": "2027-03-01"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 20,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-03-20": {
+      "windowStart": "2026-09-22",
+      "used": 20
+     }
+    },
+    "maxStayFrom": {
+     "2027-03-01": {
+      "days": 90,
+      "lastDay": "2027-05-29"
+     }
+    }
+   }
+  },
+  {
+   "id": "E21",
+   "title": "Year end: the window ignores calendar years",
+   "stays": [
+    {
+     "country": "NO",
+     "from": "2026-11-15",
+     "to": "2027-01-15"
+    },
+    {
+     "country": "CH",
+     "from": "2027-02-01",
+     "to": "2027-03-05"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 95,
+    "breachRanges": [
+     {
+      "from": "2027-03-01",
+      "to": "2027-03-05"
+     }
+    ],
+    "breachDays": 5,
+    "firstBreach": "2027-03-01",
+    "count": {
+     "2027-01-15": {
+      "windowStart": "2026-07-20",
+      "used": 62
+     },
+     "2027-02-28": {
+      "windowStart": "2026-09-02",
+      "used": 90
+     },
+     "2027-03-01": {
+      "windowStart": "2026-09-03",
+      "used": 91
+     },
+     "2027-03-05": {
+      "windowStart": "2026-09-07",
+      "used": 95
+     }
+    },
+    "earliestEntry": [
+     {
+      "from": "2027-03-06",
+      "length": 5,
+      "date": "2027-05-19"
+     }
+    ]
+   }
+  },
+  {
+   "id": "E22",
+   "title": "Unknown Schengen country is counted even with a permit",
+   "exemptions": [
+    {
+     "type": "residence_permit",
+     "country": "DE",
+     "from": "2027-01-01",
+     "to": "2027-12-31"
+    }
+   ],
+   "stays": [
+    {
+     "country": "XS",
+     "from": "2027-03-01",
+     "to": "2027-03-05"
+    },
+    {
+     "country": "DE",
+     "from": "2027-03-06",
+     "to": "2027-03-15"
+    }
+   ],
+   "expected": {
+    "totalCountedDays": 5,
+    "breachRanges": [],
+    "breachDays": 0,
+    "firstBreach": null,
+    "count": {
+     "2027-03-15": {
+      "windowStart": "2026-09-17",
+      "used": 5
+     }
+    },
+    "excludedDays": 10
+   }
+  }
+ ]
+}
