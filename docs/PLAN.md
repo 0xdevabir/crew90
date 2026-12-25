@@ -125,7 +125,7 @@ One feature = one commit and push. Every feature includes its validation, empty 
 - [x] **F10 Demo workspace.** Seed from section 6 and "Open the demo". *Done when* the seed tests pass and each visitor gets a separate workspace. Delete demo workspaces older than 7 days when a new one is made.
 - [x] **F11 Fix finder.** Replacements, last safe exit, earliest dates for one person or the crew, apply buttons. *Done when* the demo conflict is cleared by a swap, no suggestion creates a new breach on any date (random test), and "nothing fits" is shown when true.
 - [x] **F12 Scenarios.** Copy, edit, compare, make live. *Done when* tests show the live plan is unchanged by edits to a copy.
-- [ ] **F13 Personal links and corrections.** Create, copy, cancel, traveller page, review page. *Done when* a traveller cannot see another person, and expired, cancelled and wrong links look the same.
+- [x] **F13 Personal links and corrections.** Create, copy, cancel, traveller page, review page. *Done when* a traveller cannot see another person, and expired, cancelled and wrong links look the same.
 - [ ] **F14 Outputs and privacy.** Print pages, CSV, `.ics`, workspace export, delete person and workspace, old-stay clean-up. *Done when* the `.ics` end date is the next day, long lines are folded, CSV cells are made safe, and deleting leaves no rows behind.
 - [ ] **F15 Landing page and finish.** Landing page, privacy page, 404 and error pages, accessibility and 390 px pass, full README. *Done when* a clean install, build, all tests and the whole core workflow in the running app have been checked.
 

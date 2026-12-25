@@ -4,18 +4,21 @@ import { logOut } from "@/app/(account)/actions";
 import { Logo } from "@/components/logo";
 import { NOTICE_OFFICERS, NOTICE_WORK } from "@/components/notices";
 import { requireWorkspace } from "@/lib/server";
+import { countOpen } from "@/lib/services/corrections";
 import { AppNav } from "./nav";
 
 export const metadata: Metadata = { robots: { index: false } };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { name, isDemo } = await requireWorkspace();
+  const ctx = await requireWorkspace();
+  const { name, isDemo } = ctx;
+  const toReview = await countOpen(ctx);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line bg-panel print:hidden">
         <div className="flex flex-wrap items-center gap-x-6 px-4 sm:px-6">
           <Link href="/app" aria-label="Crew90 board" className="py-2"><Logo /></Link>
-          <AppNav />
+          <AppNav toReview={toReview} />
           <div className="ml-auto flex items-center gap-4 py-2 max-sm:order-2">
             <span className="hidden max-w-56 truncate text-quiet lg:block">{name}</span>
             <form action={logOut}><button className="link">Log out</button></form>

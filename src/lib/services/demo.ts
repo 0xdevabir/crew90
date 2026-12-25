@@ -1,10 +1,13 @@
-import { and, eq, inArray, like, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, lt } from "drizzle-orm";
 import { createAccount } from "../auth/accounts";
 import { t, type Db } from "../db";
 import { DEMO_COPY, DEMO_NAME, demoPlan } from "../demo/plan";
 import { newId, newToken } from "../id";
+import { addDays } from "../rules";
 import { todayIn } from "../today";
+import { suggest } from "./corrections";
 import { copyScenario } from "./scenarios";
+import type { Ctx } from "./workspace";
 
 export const DEMO_DAYS = 7;
 const DEMO_EMAIL = "@demo.invalid";
@@ -46,5 +49,15 @@ export async function createDemo(db: Db, now = new Date()): Promise<{ userId: st
     eq(t.assignments.personId, real(DEMO_COPY.from)),
     inArray(t.assignments.jobId, db.select({ id: t.jobs.id }).from(t.jobs).where(and(eq(t.jobs.scenarioId, copy), eq(t.jobs.originId, real(DEMO_COPY.job))))),
   ));
+  await sendCorrections(ctx, todayIn(TIME_ZONE, now), real);
   return made;
+}
+
+/** Three answers from travellers, so the review page has something on it. */
+async function sendCorrections(ctx: Ctx, today: string, real: (key: string) => string): Promise<void> {
+  const open = await ctx.db.query.stays.findFirst({ where: and(eq(t.stays.personId, real("lina")), isNull(t.stays.to)) });
+  const place = await ctx.db.query.assignments.findFirst({ where: and(eq(t.assignments.personId, real("dario")), eq(t.assignments.jobId, real("arena"))) });
+  await suggest(ctx, today, real("lina"), { kind: "change", stayId: open!.id, dates: { country: open!.country, from: open!.from, to: addDays(today, -4) } });
+  await suggest(ctx, today, real("kit"), { kind: "add", dates: { country: "BE", from: addDays(today, -26), to: addDays(today, -22) } });
+  await suggest(ctx, today, real("dario"), { kind: "confirm", assignmentId: place!.id });
 }

@@ -8,11 +8,14 @@ import { evaluateOne, jobsOf, personInput, segmentsOf, stayTitles } from "@/lib/
 import { countryName, longDate, parseDay, rangeText } from "@/lib/rules";
 import { or404, requireWorkspace } from "@/lib/server";
 import { listRoles } from "@/lib/services/people";
+import { currentLink, LINK_DAYS } from "@/lib/services/links";
 import { loadPerson } from "@/lib/services/plan";
 import { overlaps } from "@/lib/stay-check";
+import { dateIn } from "@/lib/today";
 import { archivePersonAction, deleteExemptionAction } from "../actions";
 import { PersonCount } from "../person-count";
 import { ExemptionForm, PersonForm } from "../person-forms";
+import { LinkPanel } from "../link-panel";
 import { DeleteStay, StayForm } from "../stay-forms";
 
 type Props = { params: Promise<{ id: string }> };
@@ -25,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PersonPage({ params }: Props) {
   const ctx = await requireWorkspace();
   const { id } = await params;
-  const [{ row, role, stays, exemptions, person, jobs }, roles] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx)]);
+  const [{ row, role, stays, exemptions, person, jobs }, roles, link] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx), or404(currentLink(ctx, id))]);
   const input = personInput(person, jobs);
   const shared = overlaps(stays, ctx.today);
   const byId = new Map(stays.map((s) => [s.id, s]));
@@ -103,6 +106,16 @@ export default async function PersonPage({ params }: Props) {
             <h2 className="mb-4">Add a stay</h2>
             <StayForm personId={row.id} />
           </section>
+          {!row.archivedAt && (
+            <section className="panel p-4 sm:p-5">
+              <h2>Personal link</h2>
+              <p className="mt-1 text-quiet">{row.displayName} can check these trips and jobs without an account, and tell you what is wrong. Nothing changes until you accept it.</p>
+              <LinkPanel
+                personId={row.id} days={LINK_DAYS}
+                link={link && { until: dateIn(ctx.timeZone, link.expiresAt), opened: link.lastOpenedAt && dateIn(ctx.timeZone, Date.parse(link.lastOpenedAt)) }}
+              />
+            </section>
+          )}
           <section className="panel p-4 sm:p-5">
             <h2>Exemptions</h2>
             {exemptions.length === 0 ? (
