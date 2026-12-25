@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Submit } from "@/components/form/action-form";
 import { LabelChip } from "@/components/label-chip";
-import { NOTICE_EXEMPTION, ResultNotices } from "@/components/notices";
-import { ENTRY_BASIS_TEXT, EXEMPTION_TEXT } from "@/lib/labels";
+import { NOTICE_EXEMPTION, RecordNotices } from "@/components/notices";
+import { ENTRY_BASIS_TEXT, EXEMPTION_TEXT, SOURCE_TEXT } from "@/lib/labels";
 import { evaluateOne, personInput } from "@/lib/plan";
 import { countryName, longDate, parseDay, rangeText } from "@/lib/rules";
 import { or404, requireWorkspace } from "@/lib/server";
 import { listRoles } from "@/lib/services/people";
 import { loadPerson } from "@/lib/services/plan";
+import { overlaps } from "@/lib/stay-check";
 import { archivePersonAction, deleteExemptionAction } from "../actions";
+import { PersonCount } from "../person-count";
 import { ExemptionForm, PersonForm } from "../person-forms";
+import { DeleteStay, StayForm } from "../stay-forms";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -22,27 +25,65 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PersonPage({ params }: Props) {
   const ctx = await requireWorkspace();
   const { id } = await params;
-  const [{ row, role, exemptions, person }, roles] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx)]);
-  const result = evaluateOne(personInput(person), ctx);
+  const [{ row, role, stays, exemptions, person }, roles] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx)]);
+  const input = personInput(person);
+  const shared = overlaps(stays, ctx.today);
+  const byId = new Map(stays.map((s) => [s.id, s]));
+  const settings = { today: ctx.today, margin: ctx.margin, config: ctx.config };
   return (
     <div className="px-4 py-6 sm:px-6">
       <p><Link className="link" href="/app/people">Crew</Link></p>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1>{row.displayName}</h1>
-        <LabelChip result={result} />
+        <LabelChip result={evaluateOne(input, ctx)} />
       </div>
       <p className="mt-1 text-quiet">{role ?? "No role"}. Enters as: {ENTRY_BASIS_TEXT[row.entryBasis]}{row.visaDays ? `, ${row.visaDays} days on the sticker` : ""}{row.archivedAt ? ", archived" : ""}</p>
 
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
-          <section className="panel p-4 sm:p-5" aria-label="Result">
-            <h2 className="text-3xl">{result.headline}</h2>
-            {result.checks.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{result.checks.map((c) => <li key={c.code}>{c.text}</li>)}</ul>}
-            <div className="mt-4"><ResultNotices exemptions={exemptions.length > 0} /></div>
+          <PersonCount input={input} settings={settings} titles={Object.fromEntries(stays.filter((s) => s.note).map((s) => [s.id, s.note]))} />
+          <section className="panel p-4 sm:p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2>Recorded stays</h2>
+              <Link className="link" href="/app/import">Import a CSV</Link>
+            </div>
+            {stays.length === 0 ? (
+              <p className="mt-1 max-w-[60ch] text-quiet">No stays recorded yet. Add every trip since the first one that could still count, or import a CSV with the whole crew.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-line border-y border-line">
+                {[...stays].reverse().map((s) => {
+                  const other = byId.get(shared.get(s.id) ?? "");
+                  return (
+                    <li key={s.id}>
+                      <details>
+                        <summary className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-2.5 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
+                          <span className="font-medium">{countryName(s.country)}</span>
+                          <span className="max-sm:col-span-2 max-sm:row-start-2">
+                            {s.to ? rangeText(parseDay(s.from), parseDay(s.to)) : `From ${longDate(parseDay(s.from))}, no exit date yet`}
+                            <span className={`block text-sm ${s.estimated ? "text-check" : "text-quiet"}`}>{SOURCE_TEXT[s.source]}{s.note ? `: ${s.note}` : ""}</span>
+                            {other && <span className="block text-sm text-quiet">Overlaps {countryName(other.country)} from {longDate(parseDay(other.from))}. Shared days count once.</span>}
+                          </span>
+                          <span className="link text-sm">Edit</span>
+                        </summary>
+                        <div className="max-w-md pt-2 pb-5">
+                          <StayForm personId={row.id} stay={{ id: s.id, country: s.country, from: s.from, to: s.to, source: s.source, note: s.note }} />
+                          <DeleteStay personId={row.id} id={s.id} />
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
+          <section className="panel p-4 sm:p-5"><RecordNotices /></section>
         </div>
 
         <div className="space-y-6">
+          <section className="panel p-4 sm:p-5">
+            <h2 className="mb-4">Add a stay</h2>
+            <StayForm personId={row.id} />
+          </section>
           <section className="panel p-4 sm:p-5">
             <h2>Exemptions</h2>
             {exemptions.length === 0 ? (

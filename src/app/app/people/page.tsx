@@ -19,13 +19,16 @@ export default async function PeoplePage() {
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
   return (
     <div className="px-4 py-6 sm:px-6">
-      <h1>Crew</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>Crew</h1>
+        <Link className="btn" href="/app/import">Import a CSV</Link>
+      </div>
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-8">
           {plan.people.length === 0 ? (
             <section className="panel p-5">
               <h2>No crew yet</h2>
-              <p className="mt-2 max-w-[60ch]">Add the first person with the form on this page. You can enter their past trips next.</p>
+              <p className="mt-2 max-w-[60ch]">Add the first person with the form on this page, or import a CSV with everyone&rsquo;s past trips.</p>
             </section>
           ) : (
             <ul className="panel divide-y divide-line">
@@ -40,7 +43,7 @@ export default async function PeoplePage() {
                       </span>
                       <span className="text-sm text-quiet max-md:col-span-2 max-md:row-start-2 max-md:mt-1">
                         {ENTRY_BASIS_TEXT[p.entryBasis]}
-                        {p.stays.length > 0 && <span>, {p.stays.length} {p.stays.length === 1 ? "past stay" : "past stays"}</span>}
+                        {p.stays.length > 0 && <span>, {p.stays.length} {p.stays.length === 1 ? "stay" : "stays"}</span>}
                         {result.checks.length > 0 && <span className="block text-check">Check: {result.checks.map((c) => c.short).join("; ")}</span>}
                       </span>
                       <LabelChip result={result} />

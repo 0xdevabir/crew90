@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { CountryOptions } from "@/components/country-select";
-import { DayLedger } from "@/components/day-ledger";
-import { LabelChip } from "@/components/label-chip";
+import { CountView, ResultText } from "@/components/count-view";
 import { ResultNotices } from "@/components/notices";
-import { Timeline } from "@/components/timeline";
-import { DateStepper, WindowDetailTable } from "@/components/window-panel";
 import { ENTRY_BASIS_TEXT, EXEMPTION_TEXT } from "@/lib/labels";
 import {
-  addDays, earliestEntry, EARLIEST_DATE, EARLIEST_DAY, ENTRY_BASES, evaluatePerson, EXEMPTION_TYPES, LIMIT, longDate, maxStay, parseDay, stayProblem,
-  tryParseDay, WINDOW, type CountryCode, type Day, type EntryBasis, type ExemptionType, type PersonInput, type PersonResult,
+  addDays, EARLIEST_DATE, ENTRY_BASES, evaluatePerson, EXEMPTION_TYPES, LIMIT, parseDay, stayProblem, tryParseDay,
+  type CountryCode, type EntryBasis, type ExemptionType, type PersonInput, type PersonResult,
 } from "@/lib/rules";
 import { decodeCheck, encodeCheck, MAX_ITEMS, type CheckState } from "@/lib/share-link";
+import { stayError } from "@/lib/stay-check";
 import { todayIn } from "@/lib/today";
 
 type Trip = CheckState["trips"][number] & { key: number };
@@ -25,11 +23,7 @@ function tripError(t: Trip): { field: "from" | "to"; message: string } | null {
   if (!t.from && !t.to) return null;
   if (!t.from) return { field: "from", message: "Enter the entry date." };
   if (!t.to) return { field: "to", message: "Enter the exit date, or the expected one." };
-  const problem = stayProblem(t.from, t.to);
-  if (problem) return problem;
-  if (parseDay(t.from) < EARLIEST_DAY) return { field: "from", message: `Crew90 counts from ${longDate(EARLIEST_DAY)}. Leave out earlier days.` };
-  if (parseDay(t.to) - parseDay(t.from) > 1100) return { field: "to", message: "This stay is over three years long. Check the year." };
-  return null;
+  return stayError(t.from, t.to, t.from);
 }
 
 function exemptionError(e: Exemption): string | null {
@@ -236,17 +230,7 @@ function ExemptionFields({ item, index, onChange, onRemove }: { item: Exemption;
 }
 
 function Result({ result, today, hasExemptions }: { result: PersonResult; today: string; hasExemptions: boolean }) {
-  const asOf = parseDay(today);
-  const first = result.presence.present.first();
-  const last = result.presence.present.last();
-  const problem = result.firstBreach?.day ?? null;
-  const [chosen, setChosen] = useState<Day | null>(null);
-  const day = chosen ?? problem ?? last ?? asOf;
-  const from = Math.min(first ?? asOf, asOf, day - WINDOW) - 5;
-  const to = Math.max(last ?? asOf, asOf, day) + 45;
-  const detail = useRef<HTMLDivElement>(null);
-
-  if (first === null) {
+  if (result.presence.present.first() === null) {
     return (
       <section className="panel p-5" aria-live="polite">
         <h2>No trips to count yet</h2>
@@ -257,73 +241,10 @@ function Result({ result, today, hasExemptions }: { result: PersonResult; today:
   return (
     <div className="min-w-0 space-y-6">
       <section className="panel p-4 sm:p-5" aria-label="Result">
-        <div aria-live="polite">
-          <LabelChip result={result} />
-          <h2 className="mt-2 text-3xl sm:text-4xl">{result.headline}</h2>
-          {result.checks.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-5">{result.checks.map((c) => <li key={c.code}>{c.text}</li>)}</ul>
-          )}
-          {result.label === "over" && <p className="mt-2">Every day marked in red is over {LIMIT} days when you count back {WINDOW} days from it.</p>}
-        </div>
+        <div aria-live="polite"><ResultText result={result} chip /></div>
         <div className="mt-4"><ResultNotices exemptions={hasExemptions} /></div>
       </section>
-
-      <section className="panel p-4 sm:p-5">
-        <h2>The count behind it</h2>
-        <p className="mt-1 text-quiet">Pick a date, or drag the black date along the ruler. Trips to the left of the bracket no longer count.</p>
-        <div className="my-3"><DateStepper day={day} onDay={setChosen} min={from + 5} max={to} /></div>
-        <Timeline
-          solo label="Trips by date" rows={[{ id: "me", name: "This person", result }]} from={from} to={to} asOf={asOf} day={day} onDay={setChosen} minDayWidth={2.4}
-        />
-        <div className="mt-4" ref={detail}><WindowDetailTable result={result} day={day} /></div>
-      </section>
-
-      <WhatNext result={result} start={Math.max(asOf, (last ?? asOf) + 1)} />
-
-      <section className="panel p-4 sm:p-5">
-        <h2>Day by day</h2>
-        <div className="mt-3">
-          <DayLedger result={result} onDay={(d) => { setChosen(d); detail.current?.scrollIntoView({ block: "center" }); }} />
-        </div>
-      </section>
+      <CountView result={result} asOf={parseDay(today)} />
     </div>
-  );
-}
-
-function WhatNext({ result, start }: { result: PersonResult; start: Day }) {
-  const id = useId();
-  const [entryText, setEntry] = useState<string | null>(null);
-  const [lengthText, setLength] = useState("14");
-  const entryValue = entryText ?? new Date(start * 86_400_000).toISOString().slice(0, 10);
-  const entry = tryParseDay(entryValue);
-  const length = Number(lengthText);
-  const validLength = Number.isInteger(length) && length >= 1 && length <= LIMIT;
-  const stay = entry === null ? null : maxStay(result.presence, entry);
-  const next = entry === null || !validLength ? null : earliestEntry(result.presence, entry, length);
-  return (
-    <section className="panel p-4 sm:p-5">
-      <h2>The next trip</h2>
-      <p className="mt-1 text-quiet">For a stay in Schengen countries. Later trips you entered stay as they are.</p>
-      <div className="mt-3 grid gap-5 sm:grid-cols-2">
-        <div>
-          <label className="field-label" htmlFor={`${id}e`}>Entering on</label>
-          <input id={`${id}e`} type="date" className="field" value={entryValue} min={EARLIEST_DATE} onChange={(e) => setEntry(e.target.value)} />
-          <p className="mt-2" aria-live="polite">
-            {entry === null ? "Enter a date." : stay!.days === 0
-              ? `Entering on ${longDate(entry)} would go over ${LIMIT} days or break a later trip.`
-              : <>Up to <strong className="font-medium">{stay!.days} {stay!.days === 1 ? "day" : "days"}</strong>, with {longDate(stay!.lastDay!)} as the last day.</>}
-          </p>
-        </div>
-        <div>
-          <label className="field-label" htmlFor={`${id}l`}>Days needed in a row</label>
-          <input id={`${id}l`} type="number" inputMode="numeric" min={1} max={LIMIT} className="field" value={lengthText} onChange={(e) => setLength(e.target.value)} aria-invalid={!validLength} />
-          <p className="mt-2" aria-live="polite">
-            {!validLength ? `Enter a whole number from 1 to ${LIMIT}.` : entry === null ? "" : next === null
-              ? "No date fits in the period searched."
-              : <>Earliest entry from that date: <strong className="font-medium">{longDate(next)}</strong>.</>}
-          </p>
-        </div>
-      </div>
-    </section>
   );
 }

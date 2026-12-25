@@ -32,3 +32,11 @@ export const EXEMPTION_TEXT: Record<ExemptionType, { name: string; effect: strin
   },
   other_flag: { name: "Something else to check", effect: "Leaves nothing out. Adds a reminder to check it.", needsCountry: false },
 };
+
+export const SOURCE_TEXT = {
+  passport_stamp: "Passport stamp",
+  ees_check: "EU entry/exit check",
+  ticket: "Ticket or booking",
+  traveller_confirmed: "Traveller confirmed",
+  estimate: "Estimate",
+} as const;
