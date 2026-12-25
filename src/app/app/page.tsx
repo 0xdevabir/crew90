@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function AppHome() {
-  redirect("/app/settings");
+  redirect("/app/people");
 }

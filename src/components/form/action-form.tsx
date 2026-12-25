@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useContext, useEffect, useId, useRef } from "react";
+import { createContext, Fragment, startTransition, useActionState, useContext, useEffect, useId, useRef } from "react";
 import type { FormAction, FormState } from "@/lib/form-state";
 
 const Context = createContext<{ state: FormState; pending: boolean }>({ state: {}, pending: false });
@@ -9,17 +9,18 @@ const Context = createContext<{ state: FormState; pending: boolean }>({ state: {
 export function ActionForm({ action, children, className, resetOnDone, onDone, label }: {
   action: FormAction; children: React.ReactNode; className?: string; resetOnDone?: boolean; onDone?: () => void; label?: string;
 }) {
-  const [state, run, pending] = useActionState(action, {});
+  // Counts successful sends. Used as a key, so a form that resets starts again with fresh fields.
+  const [state, run, pending] = useActionState(async (old: FormState & { round: number }, data: FormData) => {
+    const next = await action(old, data);
+    return { ...next, round: old.round + (next.ok ? 1 : 0) };
+  }, { round: 0 });
   const form = useRef<HTMLFormElement>(null);
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => {
     if (state.fields) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-    if (state.ok) {
-      if (resetOnDone) form.current?.reset();
-      done.current?.();
-    }
-  }, [state, resetOnDone]);
+    if (state.ok) done.current?.();
+  }, [state]);
   return (
     <form
       ref={form} action={run} className={className} aria-label={label} noValidate
@@ -30,7 +31,7 @@ export function ActionForm({ action, children, className, resetOnDone, onDone, l
         startTransition(() => run(data));
       }}
     >
-      <Context value={{ state, pending }}>{children}</Context>
+      <Context value={{ state, pending }}><Fragment key={resetOnDone ? state.round : 0}>{children}</Fragment></Context>
       <div role="status" className="empty:hidden mt-2 text-action font-medium">{!pending && state.ok ? state.message : ""}</div>
       <div role="alert" className="empty:hidden field-error">{!pending && state.error ? state.error : ""}</div>
     </form>

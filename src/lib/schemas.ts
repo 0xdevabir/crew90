@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_CONFIG, EARLIEST_DATE, isCountryCode, LIMIT, tryParseDay, type CountryCode, type RuleConfig } from "./rules";
+import { DEFAULT_CONFIG, EARLIEST_DATE, isCountryCode, LIMIT, longDate, parseDay, tryParseDay, type CountryCode, type RuleConfig } from "./rules";
 import { isTimeZone } from "./today";
 
 const LAST_DATE = "2099-12-31";
@@ -7,9 +7,9 @@ const LAST_DATE = "2099-12-31";
 export const line = (label: string, max = 80) =>
   z.string({ error: `Enter ${label}.` }).trim().min(1, `Enter ${label}.`).max(max, `Use at most ${max} characters.`);
 
-export const isoDate = (label = "a date") =>
-  z.string({ error: `Enter ${label}.` }).refine((s) => tryParseDay(s) !== null, `Enter ${label} that exists.`)
-    .refine((s) => tryParseDay(s) === null || (s >= EARLIEST_DATE && s <= LAST_DATE), "Use a date from 1 January 2025 on.");
+export const isoDate = (label = "a date", earliest: string = EARLIEST_DATE) =>
+  z.string({ error: `Enter ${label}.` }).min(1, { error: `Enter ${label}.`, abort: true }).refine((s) => tryParseDay(s) !== null, "This date does not exist.")
+    .refine((s) => tryParseDay(s) === null || (s >= earliest && s <= LAST_DATE), `Use a date from ${longDate(parseDay(earliest))} on.`);
 
 /** An empty form field becomes null. */
 export const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === "" || v === undefined ? null : v), schema.nullable());

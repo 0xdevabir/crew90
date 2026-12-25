@@ -204,3 +204,6 @@
   .chip[data-label="tight"] { background: var(--color-tight); color: var(--color-ink); }
   .chip[data-label="clear"] { background: #fff; color: var(--color-clear); border-color: var(--color-clear); }
 }
+
+/* The two message lines at the end of a form are empty most of the time and should take no space. */
+form > :has(+ [role="status"]:empty + [role="alert"]:empty) { margin-bottom: 0; }
