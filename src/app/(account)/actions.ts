@@ -6,7 +6,8 @@ import { countAttempt, createAccount, createSession, logIn } from "@/lib/auth/ac
 import { getDb } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import * as s from "@/lib/schemas";
-import { callerKey, runForm, startSession, stopSession } from "@/lib/server";
+import { callerKey, currentSession, runForm, startSession, stopSession } from "@/lib/server";
+import { createDemo } from "@/lib/services/demo";
 
 const signUpSchema = z.object({
   email: s.email,
@@ -34,6 +35,20 @@ export async function logInAction(_: FormState, form: FormData): Promise<FormSta
   });
   if (state.ok) redirect("/app");
   return state;
+}
+
+/** Each visitor gets a private copy. Someone already signed in keeps their own workspace. */
+export async function openDemo(): Promise<FormState> {
+  if (!(await currentSession())) {
+    const state = await runForm(z.object({}), new FormData(), async () => {
+      const db = getDb();
+      await countAttempt(db, `demo:${await callerKey()}`, 30);
+      const { userId } = await createDemo(db);
+      await startSession(await createSession(db, userId));
+    });
+    if (!state.ok) return state;
+  }
+  redirect("/app");
 }
 
 export async function logOut(): Promise<void> {

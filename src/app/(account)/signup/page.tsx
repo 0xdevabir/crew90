@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { DemoOffer } from "../open-demo";
 import { ActionForm, Field, Submit } from "@/components/form/action-form";
 import { currentSession } from "@/lib/server";
 import { signUp } from "../actions";
@@ -22,6 +23,7 @@ export default async function SignUpPage() {
         <Submit>Create account</Submit>
       </ActionForm>
       <p className="mt-6">Already have one? <Link className="link" href="/login">Log in</Link></p>
+      <DemoOffer />
     </>
   );
 }

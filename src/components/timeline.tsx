@@ -342,7 +342,9 @@ const Track = memo(function Track({ row, from, to, cyprusJoins, onPick }: {
         );
       })}
       {toRanges(presence.excluded).filter(visible).map(cut).map((r) => (
-        <div key={r.from} className="tl-exempt" style={place(r.from, r.to)} title="Left out because of an exemption" />
+        <div key={r.from} className="tl-exempt" style={place(r.from, r.to)} title="Left out because of an exemption">
+          <span>{presence.resolved.find((s) => s.from <= r.from && s.to >= r.from)?.stay.country}</span>
+        </div>
       ))}
       {breachRanges.map((r, i) => (
         <div key={`${r.from}-${i}`} className="tl-breach hatch" style={place(r.from, r.to)}>

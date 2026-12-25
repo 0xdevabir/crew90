@@ -178,9 +178,12 @@
   .tl-bar[data-open="true"] { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); }
   .tl-bar[data-focus="true"] { outline: 2px solid var(--color-ink); outline-offset: 2px; overflow: visible; }
   .tl-exempt {
-    position: absolute; top: 0.6875rem; bottom: 0.6875rem; pointer-events: none; background: #ffffffd9;
-    border: 1.5px dotted var(--color-quiet);
+    position: absolute; top: 0.6875rem; bottom: 0.6875rem; pointer-events: none; background: var(--color-panel);
+    border: 1.5px dotted var(--color-quiet); container-type: inline-size; display: flex; align-items: center; overflow: hidden;
+    font-family: var(--font-head); font-weight: 600; color: var(--color-quiet);
   }
+  .tl-exempt span { display: none; padding-left: 0.1875rem; }
+  @container (min-width: 1.4rem) { .tl-exempt span { display: inline; } }
   .hatch {
     background-color: var(--color-over);
     background-image: repeating-linear-gradient(135deg, #ffffff59 0 2px, transparent 2px 6px);
@@ -197,7 +200,7 @@
   .tl-scrim-after { right: 0; opacity: 0.18; }
   .tl-edge { position: absolute; top: 4.5rem; bottom: 0; width: 2px; background: var(--color-ink); }
   .tl-today { position: absolute; top: 4.5rem; bottom: 0; border-left: 2px dashed var(--color-line-strong); }
-  .tl-bracket { position: absolute; bottom: -1px; height: 1.625rem; border: 3px solid var(--color-ink); border-bottom: 0; background: #ffffffe6; pointer-events: none; }
+  .tl-bracket { position: absolute; bottom: -1px; height: 1.625rem; border: 3px solid var(--color-ink); border-bottom: 0; background: var(--color-panel); pointer-events: none; }
   .tl-bracket-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 2.75rem; font-family: var(--font-head); font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; }
   .tl-handle {
     position: absolute; bottom: -0.25rem; z-index: 2; transform: translateX(-50%); display: flex; align-items: center; gap: 0.375rem; height: 2.125rem; padding: 0 0.5rem;

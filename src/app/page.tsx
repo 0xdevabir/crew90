@@ -1,3 +1,4 @@
+import { OpenDemo } from "./(account)/open-demo";
 import { SiteShell } from "@/components/site-shell";
 
 export default function Home() {
@@ -8,6 +9,7 @@ export default function Home() {
         <p className="mt-4 max-w-[60ch] text-lg">
           Crew90 plans European jobs for a non-EU crew: who goes over 90 days, on which date, and who can go instead.
         </p>
+        <div className="mt-6"><OpenDemo className="btn btn-main" /></div>
       </div>
     </SiteShell>
   );
