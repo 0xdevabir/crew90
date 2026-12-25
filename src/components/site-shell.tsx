@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./logo";
+import { NOTICE_OFFICERS, NOTICE_WORK } from "./notices";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
@@ -9,6 +10,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           <Link href="/" aria-label="Crew90 home">
             <Logo />
           </Link>
+          <nav aria-label="Main" className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link className="link" href="/check">Free check</Link>
+            <Link className="link" href="/method">How it counts</Link>
+          </nav>
         </div>
       </header>
       <main id="main" className="flex-1">
@@ -16,10 +21,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       </main>
       <footer className="border-t border-line bg-panel">
         <div className="mx-auto max-w-[84rem] px-4 py-6 text-sm text-quiet sm:px-6">
-          <p className="max-w-[70ch]">
-            Crew90 counts the dates you enter. Border officers decide who may enter and for how long. Having days to spare
-            does not give anyone the right to work.
-          </p>
+          <p className="max-w-[70ch]">{NOTICE_OFFICERS} {NOTICE_WORK}</p>
         </div>
       </footer>
     </div>
