@@ -1,0 +1,194 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Timeline, TimelineLegend, type TimelineJob, type TimelineRow } from "@/components/timeline";
+import { DateStepper } from "@/components/window-panel";
+import { assignmentStays, evaluatePlan, jobEnd, jobsOf, jobStart, shiftJob, stayTitles, wholeJob, type Plan } from "@/lib/plan";
+import { areaOn, LABELS, LIMIT, longDate, parseDay, WINDOW, type Day, type Include, type PersonResult } from "@/lib/rules";
+import { JobPanel, Overview, PersonPanel } from "./panels";
+import { PhoneList } from "./phone-list";
+
+export type BoardProps = {
+  plan: Plan;
+  /** Saves the move. The board already shows it. */
+  onMove: (jobId: string, days: number) => void;
+  error?: string | null;
+  /** Links to the pages behind a person or a job. Left out on the landing page. */
+  links?: boolean;
+  heading?: "h1" | "h2";
+};
+export type Selection = { kind: "person" | "job"; id: string } | null;
+
+const ZOOM: [string, number][] = [["Year", 1.7], ["Quarter", 6], ["Month", 16]];
+const SORTS = { problems: "Problems first", name: "Name", role: "Role" } as const;
+type Sort = keyof typeof SORTS;
+
+function sortedIds(plan: Plan, results: Map<string, PersonResult>, sort: Sort): string[] {
+  const role = new Map(plan.roles.map((r) => [r.id, r.name]));
+  const byName = [...plan.people].sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "role") byName.sort((a, b) => (role.get(a.roleId ?? "") ?? "\uffff").localeCompare(role.get(b.roleId ?? "") ?? "\uffff"));
+  if (sort === "problems") {
+    const rank = (id: string) => LABELS.indexOf(results.get(id)!.label);
+    byName.sort((a, b) => rank(a.id) - rank(b.id) || (results.get(a.id)!.firstBreach?.day ?? 0) - (results.get(b.id)!.firstBreach?.day ?? 0));
+  }
+  return byName.map((p) => p.id);
+}
+
+/** The first people who go over, soonest first. */
+export function overFirst(plan: Plan, results: Map<string, PersonResult>) {
+  return plan.people.flatMap((person) => {
+    const result = results.get(person.id)!;
+    return result.firstBreach ? [{ person, result, day: result.firstBreach.day }] : [];
+  }).sort((a, b) => a.day - b.day);
+}
+
+export function Board({ plan: saved, onMove, error, links = true, heading: Heading = "h1" }: BoardProps) {
+  const [drag, setDrag] = useState<{ id: string; days: number } | null>(null);
+  const [include, setInclude] = useState<Include>("all");
+  const [zoom, setZoom] = useState(0);
+  const [role, setRole] = useState("");
+  const [undo, setUndo] = useState<{ id: string; days: number } | null>(null);
+  const [sort, setSort] = useState<Sort>("problems");
+
+  const plan = useMemo(() => (drag ? { ...saved, jobs: saved.jobs.map((j) => (j.id === drag.id ? shiftJob(j, drag.days) : j)) } : saved), [saved, drag]);
+  const results = useMemo(() => evaluatePlan(plan, include), [plan, include]);
+  const over = useMemo(() => overFirst(plan, results), [plan, results]);
+  const today = parseDay(plan.today);
+
+  const [selection, setSelection] = useState<Selection>(over[0] ? { kind: "person", id: over[0].person.id } : null);
+  const [day, setDay] = useState<Day>(over[0]?.day ?? today);
+  // The order only changes when asked, so rows stay put while dates are being tried.
+  const [order, setOrder] = useState(() => sortedIds(plan, results, sort));
+
+  const jobIds = plan.jobs.map((j) => j.id).join();
+  const [from, to] = useMemo(() => {
+    const ends = saved.jobs.map((j) => parseDay(jobEnd(j)));
+    return [today - WINDOW + 10, Math.max(today + 185, ...ends.map((e) => e + 45))];
+    // The ruler stays still while jobs are moved.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobIds, today]);
+  const shownDay = Math.min(Math.max(day, from), to);
+
+  const job = selection?.kind === "job" ? plan.jobs.find((j) => j.id === selection.id) : undefined;
+  const person = selection?.kind === "person" ? plan.people.find((p) => p.id === selection.id) : undefined;
+  const roleName = useMemo(() => new Map(plan.roles.map((r) => [r.id, r.name])), [plan.roles]);
+
+  const rows = useMemo((): TimelineRow[] => {
+    const people = new Map(plan.people.map((p) => [p.id, p]));
+    const ids = [...order.filter((id) => people.has(id)), ...plan.people.map((p) => p.id).filter((id) => !order.includes(id))];
+    return ids.map((id) => people.get(id)!).filter((p) => !role || p.roleId === role).map((p) => ({
+      id: p.id, name: p.name, sub: roleName.get(p.roleId ?? ""), result: results.get(p.id)!, titles: stayTitles(p, plan.jobs),
+      focus: job && new Set(jobsOf([job], p.id).flatMap((x) => assignmentStays(x.job, x.assignment).map((s) => s.id))),
+    }));
+  }, [plan, results, order, role, job, roleName]);
+
+  const lane = useMemo((): TimelineJob[] => plan.jobs.filter((j) => parseDay(jobEnd(j)) >= from).map((j) => ({
+    id: j.id, name: j.name, status: j.status, from: parseDay(jobStart(j)), to: parseDay(jobEnd(j)), movable: !j.assignments.some((a) => a.done),
+    parts: wholeJob(j.legs).map((s) => ({ from: parseDay(s.from), to: parseDay(s.to), counted: areaOn(s.country, parseDay(s.from), null) !== "none" })),
+  })), [plan.jobs, from]);
+
+  const pickPerson = (id: string, at?: Day) => {
+    setSelection({ kind: "person", id });
+    const first = results.get(id)?.firstBreach?.day;
+    if (at !== undefined) setDay(at);
+    else if (first !== undefined) setDay(first);
+  };
+  const pickJob = (id: string) => {
+    setSelection({ kind: "job", id });
+    const j = plan.jobs.find((x) => x.id === id)!;
+    const crew = new Set(j.assignments.map((a) => a.personId));
+    setDay(over.find((o) => crew.has(o.person.id))?.day ?? parseDay(jobEnd(j)));
+  };
+  const move = (id: string, days: number) => {
+    if (!days) return;
+    onMove(id, days);
+    setUndo((u) => { const total = days + (u?.id === id ? u.days : 0); return total ? { id, days: total } : null; });
+  };
+  const dragJob = (id: string, days: number, done: boolean) => {
+    if (!done) { setDrag({ id, days }); if (job?.id !== id) setSelection({ kind: "job", id }); return; }
+    setDrag(null);
+    move(id, days);
+  };
+
+  const checks = plan.people.filter((p) => results.get(p.id)!.label === "check").length;
+  const undone = undo && plan.jobs.find((j) => j.id === undo.id);
+  const shared = { plan, results, day: shownDay, onDay: setDay, links, include };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div aria-live="polite">
+          <Heading className="text-3xl sm:text-4xl">
+            {over.length === 0 ? `Nobody goes over ${LIMIT} days on these dates` : `${over.length} of ${plan.people.length} ${over.length === 1 ? "goes" : "go"} over ${LIMIT} days`}
+          </Heading>
+          <p className="mt-1 min-h-6 text-quiet">
+            {over[0] && <>First is {over[0].person.name}, on {longDate(over[0].day)}. </>}
+            {checks > 0 && <>{checks} {checks === 1 ? "person needs" : "people need"} checking. </>}
+            {include === "confirmed" && <>Planned jobs are left out. </>}
+          </p>
+        </div>
+        <Choice label="Count" value={include} onChange={(v) => setInclude(v as Include)} options={[["all", "All jobs"], ["confirmed", "Confirmed only"]]} />
+      </div>
+
+      <div className="mt-4 md:hidden"><PhoneList {...shared} ids={rows.map((r) => r.id)} /></div>
+
+      <div className="mt-4 hidden md:block">
+        <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <DateStepper day={shownDay} onDay={setDay} min={from} max={to} id="board-date" />
+          <Choice label="Show" value={String(zoom)} onChange={(v) => setZoom(Number(v))} options={ZOOM.map(([name], i) => [String(i), name])} />
+          <label className="flex items-center gap-2">
+            Order
+            <select className="field min-h-9 w-auto py-0.5" value={sort} onChange={(e) => { const s = e.target.value as Sort; setSort(s); setOrder(sortedIds(plan, results, s)); }}>
+              {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          {plan.roles.length > 1 && (
+            <label className="flex items-center gap-2">
+              Role
+              <select className="field min-h-9 w-auto py-0.5" value={role} onChange={(e) => setRole(e.target.value)}>
+                <option value="">All</option>
+                {plan.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </label>
+          )}
+          <p role="status" className="min-h-6 text-sm">
+            {error ? <span className="font-medium text-over">{error}</span> : undone && !drag && (
+              <>Moved {undone.name} {Math.abs(undo.days)} {Math.abs(undo.days) === 1 ? "day" : "days"} {undo.days > 0 ? "later" : "earlier"}. <button type="button" className="link" onClick={() => { onMove(undo.id, -undo.days); setUndo(null); }}>Undo</button></>
+            )}
+          </p>
+        </div>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="min-w-0">
+            <Timeline
+              label="Planning board" className="max-h-[calc(100dvh-3rem)]" rows={rows} from={from} to={to} asOf={today} day={shownDay} onDay={setDay} minDayWidth={ZOOM[zoom]![1]}
+              selected={person?.id} onSelect={(id, at) => pickPerson(id, at)} cyprusJoins={plan.config.cyprusJoins}
+              jobs={lane} selectedJob={job?.id} onJob={pickJob} onDragJob={dragJob}
+            />
+            <div className="mt-3"><TimelineLegend /></div>
+          </div>
+          <aside aria-label="Details" className="panel p-4 xl:sticky xl:top-3 xl:max-h-[calc(100dvh-1.5rem)] xl:overflow-y-auto">
+            {(person || job) && <button type="button" className="link mb-2 text-sm" onClick={() => setSelection(null)}>Back to overview</button>}
+            {person ? <PersonPanel {...shared} person={person} onJob={pickJob} />
+              : job ? <JobPanel {...shared} job={job} moving={drag?.id === job.id ? drag.days : 0} onMove={(days) => move(job.id, days)} onPerson={pickPerson} />
+                : <Overview {...shared} over={over} onPerson={pickPerson} onJob={pickJob} />}
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Choice({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-2">
+      <span aria-hidden="true">{label}</span>
+      <div className="flex">
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
+            className="btn btn-small -ml-px first:ml-0 aria-pressed:relative aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white">{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+

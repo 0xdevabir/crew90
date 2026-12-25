@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Day, PersonResult } from "@/lib/rules";
 import {
   areaOn, countryName, dayParts, LIMIT, longDate, MONTHS, parseDay, rangeText, shortDate, toRanges, used, WINDOW, windowStart,
@@ -18,7 +18,24 @@ export type TimelineRow = {
   focus?: ReadonlySet<string>;
 };
 
+/** A job in the lane above the people. */
+export type TimelineJob = {
+  id: string;
+  name: string;
+  status: "planned" | "confirmed";
+  from: Day;
+  to: Day;
+  parts: { from: Day; to: Day; counted: boolean }[];
+  /** False when real dates are recorded, so the job stays where it is. */
+  movable: boolean;
+};
+
 type Props = {
+  jobs?: TimelineJob[];
+  selectedJob?: string | null;
+  onJob?: (id: string) => void;
+  /** Called while a job is dragged, and once with `done` when it is let go. */
+  onDragJob?: (id: string, days: number, done: boolean) => void;
   rows: TimelineRow[];
   from: Day;
   to: Day;
@@ -26,7 +43,7 @@ type Props = {
   day: Day;
   onDay: (day: Day) => void;
   selected?: string | null;
-  onSelect?: (rowId: string) => void;
+  onSelect?: (rowId: string, at?: Day) => void;
   cyprusJoins?: string | null;
   /** Pixels per day at least. The track grows to fill the space and scrolls when it cannot. */
   minDayWidth?: number;
@@ -38,7 +55,7 @@ type Props = {
 const KEYS: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -30, PageUp: 30 };
 
 export function Timeline(props: Props) {
-  const { rows, from, to, asOf, day, onDay, selected, onSelect, cyprusJoins = null, minDayWidth = 2, solo, label, className = "" } = props;
+  const { rows, from, to, asOf, day, onDay, selected, onSelect, cyprusJoins = null, minDayWidth = 2, solo, label, className = "", jobs = [], selectedJob, onJob, onDragJob } = props;
   const total = to - from + 1;
   const scroller = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
@@ -76,7 +93,7 @@ export function Timeline(props: Props) {
     },
   };
 
-  const pick = useCallback((rowId: string, clientX: number) => { onDay(dayAt(clientX)); onSelect?.(rowId); }, [dayAt, onDay, onSelect]);
+  const pick = useCallback((rowId: string, clientX: number) => { const at = dayAt(clientX); onDay(at); onSelect?.(rowId, at); }, [dayAt, onDay, onSelect]);
   const start = windowStart(day);
   const flip = day - from > total * 0.93;
 
@@ -133,6 +150,10 @@ export function Timeline(props: Props) {
           </div>
         </div>
 
+        {jobs.length > 0 && (
+          <JobLanes jobs={jobs} from={from} to={to} dayWidth={minDayWidth} selected={selectedJob} onJob={onJob} onDrag={onDragJob} />
+        )}
+
         <div>
           {rows.map((row) => (
             <div key={row.id} className="tl-row" data-selected={selected === row.id}>
@@ -151,6 +172,89 @@ export function Timeline(props: Props) {
           <div className="tl-edge" style={{ left: `calc(${pct(day - from + 1)} - 2px)` }} />
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Jobs share a line when there is room for their names. */
+function lanesOf(jobs: TimelineJob[], dayWidth: number): TimelineJob[][] {
+  const lanes: { end: Day; jobs: TimelineJob[] }[] = [];
+  for (const job of [...jobs].sort((a, b) => a.from - b.from)) {
+    const end = Math.max(job.to, job.from + (job.name.length * 7.5 + 16) / dayWidth);
+    const lane = lanes.find((l) => l.end < job.from);
+    if (lane) { lane.jobs.push(job); lane.end = end; } else lanes.push({ end, jobs: [job] });
+  }
+  return lanes.map((l) => l.jobs);
+}
+
+function JobLanes({ jobs, from, to, dayWidth, selected, onJob, onDrag }: {
+  jobs: TimelineJob[]; from: Day; to: Day; dayWidth: number; selected?: string | null; onJob?: (id: string) => void; onDrag?: Props["onDragJob"];
+}) {
+  const total = to - from + 1;
+  const drag = useRef<{ x: number; days: number; moved: boolean; width: number } | null>(null);
+  const suppressClick = useRef(false);
+  const pct = (n: number) => `${(n / total) * 100}%`;
+  // Lanes are kept while a job is dragged, so nothing jumps under the pointer.
+  const key = jobs.map((j) => j.id).sort().join();
+  const [lanes, setLanes] = useState(() => lanesOf(jobs, dayWidth).map((l) => l.map((j) => j.id)));
+  const [laneKey, setLaneKey] = useState(`${key}|${dayWidth}`);
+  const relane = () => setLanes(lanesOf(jobs, dayWidth).map((l) => l.map((j) => j.id)));
+  if (laneKey !== `${key}|${dayWidth}`) { setLaneKey(`${key}|${dayWidth}`); relane(); }
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+
+  return (
+    <div className="border-b border-ink">
+      {lanes.map((lane, i) => (
+        <div key={i} className="tl-lane">
+          <div className="tl-name text-sm text-quiet">{i === 0 ? `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}` : ""}</div>
+          <div className="tl-track cursor-default">
+            {lane.map((id) => byId.get(id)).filter((j) => j !== undefined).map((job) => {
+              const late = job.from + (job.name.length * 7.5 + 16) / dayWidth > to;
+              const at = Math.max(job.from, from);
+              return (
+                <button
+                  key={job.id} type="button" className="tl-job" data-selected={selected === job.id} data-movable={job.movable && !!onDrag} data-late={late} aria-pressed={selected === job.id}
+                  aria-label={`Job ${job.name}, ${rangeText(job.from, job.to)}, ${job.status}`}
+                  title={`${job.name}, ${rangeText(job.from, job.to)}, ${job.status}${job.movable && onDrag ? ". Drag to try other dates." : ""}`}
+                  style={{ left: pct(at - from), width: pct(job.to - at + 1) }}
+                  onClick={() => { if (suppressClick.current) suppressClick.current = false; else onJob?.(job.id); }}
+                  onPointerDown={(e) => {
+                    suppressClick.current = false;
+                    if (e.button !== 0 || e.pointerType === "touch" || !job.movable || !onDrag) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = { x: e.clientX, days: 0, moved: false, width: e.currentTarget.parentElement!.getBoundingClientRect().width };
+                  }}
+                  onPointerMove={(e) => {
+                    const d = drag.current;
+                    if (!d) return;
+                    if (!d.moved && Math.abs(e.clientX - d.x) < 4) return;
+                    const days = Math.round(((e.clientX - d.x) / d.width) * total);
+                    if (d.moved && days === d.days) return;
+                    d.moved = true;
+                    d.days = days;
+                    onDrag!(job.id, days, false);
+                  }}
+                  onPointerUp={() => {
+                    const d = drag.current;
+                    drag.current = null;
+                    if (!d?.moved) return;
+                    suppressClick.current = true;
+                    onDrag!(job.id, d.days, true);
+                    relane();
+                  }}
+                  onPointerCancel={() => { if (drag.current?.moved) onDrag!(job.id, 0, true); drag.current = null; }}
+                >
+                  <span className="tl-job-name">{job.name}</span>
+                  {job.parts.map((p, n) => (
+                    <i key={n} className="tl-job-part" data-status={job.status} data-counted={p.counted}
+                      style={{ left: `${((p.from - at) / (job.to - at + 1)) * 100}%`, width: `${((p.to - p.from + 1) / (job.to - at + 1)) * 100}%` }} />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -190,7 +294,7 @@ const NameCell = memo(function NameCell({ row, selected, onSelect }: { row: Time
     <>
       <span className="min-w-0">
         <span className="block truncate font-medium">{row.name}</span>
-        {row.sub && <span className="tl-sub block truncate text-sm text-quiet">{row.sub}</span>}
+        {row.sub && <span className="tl-sub block truncate text-sm">{row.sub}</span>}
       </span>
       <LabelChip result={row.result} />
     </>
@@ -291,6 +395,7 @@ export function TimelineLegend() {
       <li className="flex items-center gap-2">
         <span className="hatch grid h-4 w-7 place-items-center text-white" aria-hidden="true"><Cross /></span> Over {LIMIT} days
       </li>
+      <li className="flex items-center gap-2"><span className="ml-3 h-4 border-l-2 border-dashed border-line-strong pr-1" aria-hidden="true" /> Today</li>
     </ul>
   );
 }
