@@ -4,7 +4,7 @@ import { ActionForm, Submit } from "@/components/form/action-form";
 import { LabelChip } from "@/components/label-chip";
 import { NOTICE_EXEMPTION, RecordNotices } from "@/components/notices";
 import { ENTRY_BASIS_TEXT, EXEMPTION_TEXT, SOURCE_TEXT } from "@/lib/labels";
-import { evaluateOne, personInput } from "@/lib/plan";
+import { evaluateOne, jobsOf, personInput, segmentsOf, stayTitles } from "@/lib/plan";
 import { countryName, longDate, parseDay, rangeText } from "@/lib/rules";
 import { or404, requireWorkspace } from "@/lib/server";
 import { listRoles } from "@/lib/services/people";
@@ -25,8 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PersonPage({ params }: Props) {
   const ctx = await requireWorkspace();
   const { id } = await params;
-  const [{ row, role, stays, exemptions, person }, roles] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx)]);
-  const input = personInput(person);
+  const [{ row, role, stays, exemptions, person, jobs }, roles] = await Promise.all([or404(loadPerson(ctx, id)), listRoles(ctx)]);
+  const input = personInput(person, jobs);
   const shared = overlaps(stays, ctx.today);
   const byId = new Map(stays.map((s) => [s.id, s]));
   const settings = { today: ctx.today, margin: ctx.margin, config: ctx.config };
@@ -41,7 +41,26 @@ export default async function PersonPage({ params }: Props) {
 
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
-          <PersonCount input={input} settings={settings} titles={Object.fromEntries(stays.filter((s) => s.note).map((s) => [s.id, s.note]))} />
+          <PersonCount input={input} settings={settings} titles={stayTitles(person, jobs)} />
+          {jobs.length > 0 && (
+            <section className="panel p-4 sm:p-5">
+              <h2>Jobs</h2>
+              <ul className="mt-3 divide-y divide-line border-y border-line">
+                {jobsOf(jobs, id).map(({ job, assignment }) => {
+                  const mine = segmentsOf(job.legs, assignment);
+                  return (
+                    <li key={job.id} className="grid gap-x-4 py-2.5 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
+                      <Link className="link font-medium" href={`/app/jobs/${job.id}`}>{job.name}</Link>
+                      <span>
+                        {rangeText(parseDay(mine[0]!.from), parseDay(mine[mine.length - 1]!.to))}
+                        <span className="block text-sm text-quiet">{assignment.done ? "Actual dates recorded, see the stays below" : job.status === "confirmed" ? "Confirmed" : "Planned"}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
           <section className="panel p-4 sm:p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               <h2>Recorded stays</h2>

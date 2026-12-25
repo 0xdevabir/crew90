@@ -22,8 +22,8 @@ async function withStays(ctx: Ctx, stays: [CountryCode, string, string][]) {
   return id;
 }
 async function counts(ctx: Ctx, id: string, days: string[]) {
-  const { person } = await loadPerson(ctx, id);
-  const { presence } = evaluateOne(personInput(person), settings);
+  const { person, jobs } = await loadPerson(ctx, id);
+  const { presence } = evaluateOne(personInput(person, jobs), settings);
   return days.map((d) => used(presence.schengen, parseDay(d)));
 }
 

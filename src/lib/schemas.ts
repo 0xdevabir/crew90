@@ -16,6 +16,16 @@ export const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => 
 
 export const country = z.custom<CountryCode>((v) => typeof v === "string" && isCountryCode(v), "Choose a country.");
 export const recordId = z.string().regex(/^[0-9a-f]{32}$/, "Choose one from the list.");
+/** A list sent by a form as JSON text. */
+export const json = <T extends z.ZodType>(schema: T) =>
+  z.string().max(100_000).transform((text, ctx) => {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      ctx.addIssue("Could not read this part of the form.");
+      return z.NEVER;
+    }
+  }).pipe(schema);
 export const checked = (message: string) => z.literal("on", { error: message });
 
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email("Enter an email address, like name@company.com."));

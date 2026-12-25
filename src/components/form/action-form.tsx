@@ -72,6 +72,12 @@ export function Field({ label, name, hint, className, as: Tag = "input", childre
   );
 }
 
+/** The message for a part of the form that is not one single input. */
+export function PartError({ name }: { name: string }) {
+  const error = useContext(Context).state.fields?.[name];
+  return error ? <p className="field-error">{error}</p> : null;
+}
+
 export function Tick({ name, children, defaultChecked }: { name: string; children: React.ReactNode; defaultChecked?: boolean }) {
   const id = useId();
   const { state } = useContext(Context);

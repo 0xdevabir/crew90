@@ -157,7 +157,7 @@
     font-family: var(--font-head); font-weight: 600; font-size: 0.9375rem; line-height: 1; color: #fff; background: #51605b; box-shadow: 0 0 0 1px var(--color-panel);
   }
   .tl-bar span { display: none; padding-left: 0.25rem; }
-  @container (min-width: 1.3rem) { .tl-bar span { display: inline; } }
+  @container (min-width: 1.5rem) { .tl-bar span { display: inline; } }
   .tl-bar[data-status="confirmed"] { background: var(--color-action); }
   .tl-bar[data-status="planned"] { background: #d6e6e4; color: var(--color-ink); box-shadow: inset 0 0 0 1.5px var(--color-action); }
   .tl-bar[data-area="cyprus"] { border-bottom: 5px double var(--color-tight); }

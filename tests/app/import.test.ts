@@ -115,7 +115,7 @@ describe("saved stays", async () => {
   const other = await testWorkspace(db);
   const stay: StayInput = { country: "FR", from: "2026-09-03", to: "2026-09-19", source: "ticket", note: "" };
   const person = (name: string) => addPerson(mine, { displayName: name, role: null, entryBasis: "visa_free", visaDays: null });
-  const label = async (id: string) => evaluateOne(personInput((await loadPerson(mine, id)).person), settings);
+  const label = async (id: string) => evaluateOne(personInput((await loadPerson(mine, id)).person, []), settings);
 
   it("a file saves only its valid rows, and importing it again adds nothing", async () => {
     const mira = await person("Mira Sand");
