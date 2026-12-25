@@ -1,11 +1,9 @@
+import { NOTICE_EXEMPTION, NOTICE_OFFICERS, NOTICE_WORK } from "@/lib/notice-text";
+
 export const CALCULATOR_URL = "https://home-affairs.ec.europa.eu/policies/schengen/border-crossing/short-stay-calculator_en";
 export const EES_CHECK_URL = "https://travel-europe.europa.eu/ees/check-how-long-you-can-stay";
 
-export const NOTICE_OFFICERS =
-  "Crew90 counts the dates you enter. Border officers decide who may enter and for how long, using official records that may differ from yours.";
-export const NOTICE_WORK =
-  "Having days to spare does not give anyone the right to work. Check work permits separately for each country.";
-export const NOTICE_EXEMPTION = "You added this exemption. Crew90 has not checked it.";
+export { NOTICE_EXEMPTION, NOTICE_OFFICERS, NOTICE_WORK };
 
 /** Goes directly beside a result. */
 export function ResultNotices({ exemptions = false }: { exemptions?: boolean }) {

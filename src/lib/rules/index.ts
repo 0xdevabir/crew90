@@ -5,8 +5,8 @@ export * from "./config";
 export { buildPresence, DaySet, type AreaDays, type Presence } from "./presence";
 export { breaches, toRanges, used, windowDetail, windowStart, type DayRange, type WindowDetail, type WindowTrip } from "./count";
 export {
-  blockOf, doubleBookings, earliestEntry, earliestShift, maxStay, planner,
-  type BlockDay, type Booking, type DoubleBooking, type MaxStay, type Planner,
+  blockOf, doubleBookings, earliestEntry, earliestShift, leaveBy, maxStay, planner,
+  type BlockDay, type Booking, type DoubleBooking, type LeaveBy, type MaxStay, type Planner,
 } from "./plan";
 export {
   dayRows, evaluatePerson, LABELS, spareText, stayProblem,

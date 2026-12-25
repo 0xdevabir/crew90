@@ -8,6 +8,7 @@ import { ENTRY_BASES, EXEMPTION_TYPES, LIMIT } from "@/lib/rules";
 import * as s from "@/lib/schemas";
 import { requireWorkspace, runForm } from "@/lib/server";
 import { addExemption, addPerson, deleteExemption, deleteRole, renameRole, setArchived, updatePerson } from "@/lib/services/people";
+import { deletePerson } from "@/lib/services/privacy";
 
 const details = z.object({
   displayName: s.line("a name", 60),
@@ -42,6 +43,16 @@ export async function archivePersonAction(_: FormState, form: FormData): Promise
     await setArchived(ctx, input.personId, input.archived === "yes");
     refresh();
   });
+}
+
+export async function deletePersonAction(_: FormState, form: FormData): Promise<FormState> {
+  const ctx = await requireWorkspace();
+  const state = await runForm(z.object({ personId: s.recordId, sure: s.checked("Tick the box to delete this person.") }), form, async ({ personId }) => {
+    await deletePerson(ctx, personId);
+  });
+  if (!state.ok) return state;
+  refresh();
+  redirect("/app/people");
 }
 
 const exemption = z.object({

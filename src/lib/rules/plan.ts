@@ -1,6 +1,6 @@
 import type { RuleConfig } from "./config";
 import { DEFAULT_CONFIG, LIMIT, WINDOW } from "./config";
-import { used } from "./count";
+import { toRanges, used } from "./count";
 import type { CountryCode } from "./countries";
 import { areaOn } from "./countries";
 import type { Day } from "./dates";
@@ -42,13 +42,14 @@ function leading(count: number, ok: (n: number) => boolean): number {
   return lo;
 }
 
-function before(area: AreaDays, day: Day): AreaDays {
+function keep(area: AreaDays, wanted: (day: Day) => boolean): AreaDays {
   return {
-    days: new DaySet(area.days.toArray().filter((d) => d < day)),
-    releases: area.releases.map((r) => ({ after: r.after, days: new DaySet(r.days.toArray().filter((d) => d < day)) })),
+    days: new DaySet(area.days.toArray().filter(wanted)),
+    releases: area.releases.map((r) => ({ after: r.after, days: new DaySet(r.days.toArray().filter(wanted)) })),
     releasedAfter: area.releasedAfter,
   };
 }
+const before = (area: AreaDays, day: Day) => keep(area, (d) => d < day);
 
 export type MaxStay = { days: number; lastDay: Day | null };
 export type MaxStayOptions = { protectLater?: boolean; area?: CountArea };
@@ -69,6 +70,21 @@ export function maxStay(presence: Presence, entry: Day, options: MaxStayOptions 
   const block = Array.from({ length: LIMIT }, (_, i) => entry + i);
   const days = leading(LIMIT, (n) => fits(target, block.slice(0, n)));
   return { days, lastDay: days ? entry + days - 1 : null };
+}
+
+/** One unbroken run of counted days. `lastDay` is null when even the first day is over the limit. */
+export type LeaveBy = { area: CountArea; from: Day; to: Day; lastDay: Day | null };
+
+/**
+ * For every run of counted days that is not over yet: the last day that keeps within the limit, with
+ * the trips before it counted and the later trips protected.
+ */
+export function leaveBy(presence: Presence, asOf: Day): LeaveBy[] {
+  return (["schengen", "cyprus"] as const).flatMap((area) =>
+    toRanges(presence[area].days.toArray()).filter((run) => run.to >= asOf).map(({ from, to }) => {
+      const others = { ...presence, [area]: keep(presence[area], (d) => d < from || d > to) };
+      return { area, from, to, lastDay: maxStay(others, from, { area }).lastDay };
+    })).sort((a, b) => a.from - b.from);
 }
 
 function searchEnd(from: Day, presences: Presence[]): Day {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionForm, Submit } from "@/components/form/action-form";
+import { ActionForm, Submit, Tick } from "@/components/form/action-form";
 import { LabelChip } from "@/components/label-chip";
 import { NOTICE_EXEMPTION, RecordNotices } from "@/components/notices";
 import { ENTRY_BASIS_TEXT, EXEMPTION_TEXT, SOURCE_TEXT } from "@/lib/labels";
@@ -12,7 +12,7 @@ import { currentLink, LINK_DAYS } from "@/lib/services/links";
 import { loadPerson } from "@/lib/services/plan";
 import { overlaps } from "@/lib/stay-check";
 import { dateIn } from "@/lib/today";
-import { archivePersonAction, deleteExemptionAction } from "../actions";
+import { archivePersonAction, deleteExemptionAction, deletePersonAction } from "../actions";
 import { PersonCount } from "../person-count";
 import { ExemptionForm, PersonForm } from "../person-forms";
 import { LinkPanel } from "../link-panel";
@@ -39,6 +39,7 @@ export default async function PersonPage({ params }: Props) {
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1>{row.displayName}</h1>
         <LabelChip result={evaluateOne(input, ctx)} />
+        <Link className="link sm:ml-auto" href={`/app/print/person/${id}`}>Print a statement</Link>
       </div>
       <p className="mt-1 text-quiet">{role ?? "No role"}. Enters as: {ENTRY_BASIS_TEXT[row.entryBasis]}{row.visaDays ? `, ${row.visaDays} days on the sticker` : ""}{row.archivedAt ? ", archived" : ""}</p>
 
@@ -153,6 +154,21 @@ export default async function PersonPage({ params }: Props) {
               <Submit className="btn">{row.archivedAt ? "Bring back to the crew" : "Archive"}</Submit>
               <p className="field-hint">{row.archivedAt ? "Shows this person on the board again." : "Takes this person off the board and keeps their dates."}</p>
             </ActionForm>
+          </section>
+          <section className="panel p-4 sm:p-5">
+            <h2>Data about {row.displayName}</h2>
+            <p className="mt-1 mb-3 text-quiet">One file with everything Crew90 keeps about this person. Your notes on their stays are in it, so read it before you pass it on.</p>
+            <a className="btn" href={`/app/export/person/${id}`} download>Download the data</a>
+            <details className="mt-4 border-t border-line pt-4">
+              <summary className="btn btn-danger">Delete {row.displayName}</summary>
+              <ActionForm action={deletePersonAction} className="mt-4 space-y-3" label="Delete this person">
+                <input type="hidden" name="personId" value={row.id} />
+                <p>Deletes the trips, exemptions, personal link and places on jobs, in the live plan and in every copy. It cannot be undone.</p>
+                <p className="field-hint">If you typed the name in a note, a job or the name of a plan, it stays there until you change it.</p>
+                <Tick name="sure">I want to delete {row.displayName} for good.</Tick>
+                <Submit className="btn btn-danger">Delete for good</Submit>
+              </ActionForm>
+            </details>
           </section>
         </div>
       </div>

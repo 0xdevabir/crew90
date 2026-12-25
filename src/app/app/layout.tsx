@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {isDemo && (
-        <p className="bg-ink px-4 py-1.5 text-sm text-white sm:px-6"><strong className="font-medium">Demo.</strong> The company, people and dates are invented. Change anything you like.</p>
+        <p className="bg-ink px-4 py-1.5 text-sm text-white sm:px-6 print:mb-4 print:px-3"><strong className="font-medium">Demo.</strong> The company, people and dates are invented. <span className="print:hidden">Change anything you like.</span></p>
       )}
       <main id="main" className="flex-1">{children}</main>
       <footer className="border-t border-line px-4 py-4 text-sm text-quiet sm:px-6 print:hidden">

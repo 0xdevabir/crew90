@@ -25,7 +25,7 @@ const ZOOM: [string, number][] = [["Year", 1.7], ["Quarter", 6], ["Month", 16]];
 const SORTS = { problems: "Problems first", name: "Name", role: "Role" } as const;
 type Sort = keyof typeof SORTS;
 
-function sortedIds(plan: Plan, results: Map<string, PersonResult>, sort: Sort): string[] {
+export function sortedIds(plan: Plan, results: Map<string, PersonResult>, sort: Sort): string[] {
   const role = new Map(plan.roles.map((r) => [r.id, r.name]));
   const byName = [...plan.people].sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "role") byName.sort((a, b) => (role.get(a.roleId ?? "") ?? "\uffff").localeCompare(role.get(b.roleId ?? "") ?? "\uffff"));
@@ -35,6 +35,17 @@ function sortedIds(plan: Plan, results: Map<string, PersonResult>, sort: Sort): 
   }
   return byName.map((p) => p.id);
 }
+
+/** From the start of the 180 days that end today until well after the last job. */
+export function boardRange(plan: Plan): [Day, Day] {
+  const today = parseDay(plan.today);
+  return [today - WINDOW + 10, Math.max(today + 185, ...plan.jobs.map((j) => parseDay(jobEnd(j)) + 45))];
+}
+
+export const jobLane = (plan: Plan, from: Day): TimelineJob[] => plan.jobs.filter((j) => parseDay(jobEnd(j)) >= from).map((j) => ({
+  id: j.id, name: j.name, status: j.status, from: parseDay(jobStart(j)), to: parseDay(jobEnd(j)), movable: !j.assignments.some((a) => a.done),
+  parts: wholeJob(j.legs).map((s) => ({ from: parseDay(s.from), to: parseDay(s.to), counted: areaOn(s.country, parseDay(s.from), null) !== "none" })),
+}));
 
 /** The first people who go over, soonest first. */
 export function overFirst(plan: Plan, results: Map<string, PersonResult>) {
@@ -75,12 +86,9 @@ export function Board({ plan: saved, onEdit, error, links = true, heading: Headi
   const [order, setOrder] = useState(() => sortedIds(plan, results, sort));
 
   const jobIds = plan.jobs.map((j) => j.id).join();
-  const [from, to] = useMemo(() => {
-    const ends = saved.jobs.map((j) => parseDay(jobEnd(j)));
-    return [today - WINDOW + 10, Math.max(today + 185, ...ends.map((e) => e + 45))];
-    // The ruler stays still while jobs are moved.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobIds, today]);
+  // The ruler stays still while jobs are moved.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const [from, to] = useMemo(() => boardRange(saved), [jobIds, today]);
   const shownDay = Math.min(Math.max(day, from), to);
 
   const job = selection?.kind === "job" ? plan.jobs.find((j) => j.id === selection.id) : undefined;
@@ -96,10 +104,7 @@ export function Board({ plan: saved, onEdit, error, links = true, heading: Headi
     }));
   }, [plan, results, order, role, job, roleName]);
 
-  const lane = useMemo((): TimelineJob[] => plan.jobs.filter((j) => parseDay(jobEnd(j)) >= from).map((j) => ({
-    id: j.id, name: j.name, status: j.status, from: parseDay(jobStart(j)), to: parseDay(jobEnd(j)), movable: !j.assignments.some((a) => a.done),
-    parts: wholeJob(j.legs).map((s) => ({ from: parseDay(s.from), to: parseDay(s.to), counted: areaOn(s.country, parseDay(s.from), null) !== "none" })),
-  })), [plan.jobs, from]);
+  const lane = useMemo(() => jobLane(plan, from), [plan, from]);
 
   const pickPerson = (id: string, at?: Day) => {
     setSelection({ kind: "person", id });

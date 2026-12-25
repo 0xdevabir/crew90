@@ -6,6 +6,7 @@ import { ENTRY_BASIS_TEXT } from "@/lib/labels";
 import { evaluatePlan } from "@/lib/plan";
 import { requireWorkspace } from "@/lib/server";
 import { listArchived, listRoles } from "@/lib/services/people";
+import { oldStays } from "@/lib/services/privacy";
 import { loadPlan } from "@/lib/services/plan";
 import { deleteRoleAction, renameRoleAction } from "./actions";
 import { PersonForm } from "./person-forms";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Crew" };
 
 export default async function PeoplePage() {
   const ctx = await requireWorkspace();
-  const [plan, roles, archived] = await Promise.all([loadPlan(ctx, ctx), listRoles(ctx), listArchived(ctx)]);
+  const [plan, roles, archived, old] = await Promise.all([loadPlan(ctx, ctx), listRoles(ctx), listArchived(ctx), oldStays(ctx, ctx.today)]);
   const results = evaluatePlan(plan);
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
   return (
@@ -91,6 +92,9 @@ export default async function PeoplePage() {
                 {archived.map((p) => <li key={p.id}><Link className="link" href={`/app/people/${p.id}`}>{p.name}</Link></li>)}
               </ul>
             </section>
+          )}
+          {old.length > 0 && (
+            <p>Some stays ended more than 12 months ago and no longer change any count from today on. <Link className="link" href="/app/settings#old-stays">Look at old stays</Link></p>
           )}
         </div>
         <section className="panel p-4 sm:p-5">
