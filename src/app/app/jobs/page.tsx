@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { evaluatePlan, jobEnd, jobStart, openNeeds, waitingForActuals } from "@/lib/plan";
 import { countryName, LIMIT, parseDay, rangeText } from "@/lib/rules";
-import { requireWorkspace } from "@/lib/server";
+import { planHref, planParam, type PlanParams } from "@/lib/plan-href";
+import { or404, requireWorkspace } from "@/lib/server";
 import { loadPlan } from "@/lib/services/plan";
+import { CopyBar } from "../copy-bar";
 
 export const metadata: Metadata = { title: "Jobs" };
 
-export default async function JobsPage() {
+export default async function JobsPage({ searchParams }: { searchParams: Promise<PlanParams> }) {
   const ctx = await requireWorkspace();
-  const plan = await loadPlan(ctx, ctx);
+  const plan = await or404(loadPlan(ctx, ctx, planParam(await searchParams)));
+  const newJob = planHref("/app/jobs/new", plan.scenario);
   const results = evaluatePlan(plan);
   const now = plan.jobs.filter((j) => jobEnd(j) >= plan.today);
   const past = plan.jobs.filter((j) => jobEnd(j) < plan.today).reverse();
@@ -42,16 +45,17 @@ export default async function JobsPage() {
   );
   return (
     <div className="px-4 py-6 sm:px-6">
+      <CopyBar scenario={plan.scenario} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Jobs</h1>
-        {plan.jobs.length > 0 && <Link className="btn btn-main" href="/app/jobs/new">New job</Link>}
+        {plan.jobs.length > 0 && <Link className="btn btn-main" href={newJob}>New job</Link>}
       </div>
       <div className="mt-5 max-w-5xl space-y-8">
         {plan.jobs.length === 0 && (
           <section className="panel p-5">
             <h2>No jobs yet</h2>
             <p className="mt-2 mb-4 max-w-[60ch]">Add a job with its countries and dates, then put people on it. You see at once who goes over, and on which date.</p>
-            <Link className="btn btn-main" href="/app/jobs/new">New job</Link>
+            <Link className="btn btn-main" href={newJob}>New job</Link>
           </section>
         )}
         {now.length > 0 && list(now)}

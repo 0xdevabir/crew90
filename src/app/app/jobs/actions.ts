@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { STAY_SOURCES } from "@/lib/db/schema";
 import type { FormState } from "@/lib/form-state";
+import { planHref } from "@/lib/plan-href";
 import * as s from "@/lib/schemas";
 import { requireWorkspace, runForm } from "@/lib/server";
 import { addJob, applyToPlan, assign, deleteJob, recordActual, reopen, setOwnDates, unassign, updateJob } from "@/lib/services/jobs";
@@ -40,9 +41,9 @@ export async function saveJobAction(_: FormState, form: FormData): Promise<FormS
 export async function deleteJobAction(_: FormState, form: FormData): Promise<FormState> {
   const ctx = await requireWorkspace();
   return runForm(z.object({ id: s.recordId }), form, async ({ id }) => {
-    await deleteJob(ctx, id);
+    const { isLive, scenarioId } = await deleteJob(ctx, id);
     revalidatePath("/app", "layout");
-    redirect("/app/jobs");
+    redirect(planHref("/app/jobs", { isLive, id: scenarioId }));
   });
 }
 

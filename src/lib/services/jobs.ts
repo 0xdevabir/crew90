@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { t } from "../db";
 import type { StaySource } from "../db/schema";
 import { InputError, NotFoundError } from "../errors";
@@ -112,9 +112,10 @@ export async function updateJob(ctx: Ctx, id: string, input: JobInput): Promise<
   return { reset: lost.map((a) => a.name) };
 }
 
-export async function deleteJob(ctx: Ctx, id: string): Promise<void> {
-  await ownJob(ctx, id);
+export async function deleteJob(ctx: Ctx, id: string) {
+  const job = await ownJob(ctx, id);
   await ctx.db.delete(t.jobs).where(eq(t.jobs.id, id));
+  return job;
 }
 
 /** Moves a whole job, and everyone's own dates with it, by some days. */
@@ -177,9 +178,19 @@ export async function setOwnDates(ctx: Ctx, id: string, arrive: string | null, d
 
 export type ActualStay = { country: CountryCode; from: string; to: string };
 
+/** This person's place on the same job in every plan of the workspace, copies included. */
+export async function samePlace({ db, workspaceId }: Ctx, jobId: string, personId: string): Promise<string[]> {
+  const root = sql`(select coalesce(${t.jobs.originId}, ${t.jobs.id}) from ${t.jobs} where ${t.jobs.id} = ${jobId})`;
+  const rows = await db.select({ id: t.assignments.id }).from(t.assignments)
+    .innerJoin(t.jobs, eq(t.jobs.id, t.assignments.jobId)).innerJoin(t.scenarios, eq(t.scenarios.id, t.jobs.scenarioId))
+    .where(and(eq(t.scenarios.workspaceId, workspaceId), eq(t.assignments.personId, personId), sql`coalesce(${t.jobs.originId}, ${t.jobs.id}) = ${root}`));
+  return rows.map((r) => r.id);
+}
+
 /**
- * Replaces the planned days with what really happened. The stays belong to the person, so this is only
- * done in the live plan. No stays means the person did not travel.
+ * Replaces the planned days with what really happened. The stays belong to the person and count in
+ * every plan, so copies stop counting the planned days too. Only done in the live plan. No stays means
+ * the person did not travel.
  */
 export async function recordActual(ctx: Ctx, today: string, id: string, stays: ActualStay[], source: StaySource): Promise<void> {
   const { row, job, isLive } = await ownAssignment(ctx, id);
@@ -190,8 +201,9 @@ export async function recordActual(ctx: Ctx, today: string, id: string, stays: A
     if (problem) throw new InputError(stays.length > 1 ? `Stay ${i + 1}: ${problem.message}` : problem.message, "stays");
     if (s.to > today) throw new InputError("These dates are not over yet. Record them once the person has left.", "stays");
   }
+  const same = await samePlace(ctx, row.jobId, row.personId);
   await ctx.db.batch([
-    ctx.db.update(t.assignments).set({ doneAt: new Date().toISOString() }).where(eq(t.assignments.id, id)),
+    ctx.db.update(t.assignments).set({ doneAt: new Date().toISOString() }).where(inArray(t.assignments.id, same)),
     ...(stays.length ? [ctx.db.insert(t.stays).values(stays.map((s) => ({
       id: newId(), personId: row.personId, ...s, source, estimated: source === "estimate", note: job.name.slice(0, 200), fromAssignmentId: id,
     })))] : []),
@@ -200,10 +212,12 @@ export async function recordActual(ctx: Ctx, today: string, id: string, stays: A
 
 /** Undoes `recordActual`: removes the stays it made and counts the planned dates again. */
 export async function reopen(ctx: Ctx, id: string): Promise<void> {
-  const { row } = await ownAssignment(ctx, id);
+  const { row, isLive } = await ownAssignment(ctx, id);
+  if (!isLive) throw new InputError("Change actual dates in the live plan, not in a copy.");
   if (!row.doneAt) return;
+  const same = await samePlace(ctx, row.jobId, row.personId);
   await ctx.db.batch([
-    ctx.db.delete(t.stays).where(eq(t.stays.fromAssignmentId, id)),
-    ctx.db.update(t.assignments).set({ doneAt: null }).where(eq(t.assignments.id, id)),
+    ctx.db.delete(t.stays).where(inArray(t.stays.fromAssignmentId, same)),
+    ctx.db.update(t.assignments).set({ doneAt: null }).where(inArray(t.assignments.id, same)),
   ]);
 }

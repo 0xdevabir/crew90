@@ -1,9 +1,10 @@
 import { and, eq, inArray, like, lt } from "drizzle-orm";
 import { createAccount } from "../auth/accounts";
 import { t, type Db } from "../db";
-import { DEMO_NAME, demoPlan } from "../demo/plan";
+import { DEMO_COPY, DEMO_NAME, demoPlan } from "../demo/plan";
 import { newId, newToken } from "../id";
 import { todayIn } from "../today";
+import { copyScenario } from "./scenarios";
 
 export const DEMO_DAYS = 7;
 const DEMO_EMAIL = "@demo.invalid";
@@ -38,5 +39,12 @@ export async function createDemo(db: Db, now = new Date()): Promise<{ userId: st
     db.insert(t.jobNeeds).values(plan.jobs.flatMap((j) => j.needs.map((n) => ({ id: newId(), jobId: real(j.id), roleId: real(n.roleId), quantity: n.quantity })))),
     db.insert(t.assignments).values(plan.jobs.flatMap((j) => j.assignments.map((a) => ({ id: newId(), jobId: real(j.id), personId: real(a.personId), arrive: a.arrive, depart: a.depart })))),
   ]);
+  // One copy to compare, where the person who goes over is replaced.
+  const ctx = { db, workspaceId: made.workspaceId };
+  const copy = await copyScenario(ctx, made.scenarioId, DEMO_COPY.name);
+  await db.update(t.assignments).set({ personId: real(DEMO_COPY.to) }).where(and(
+    eq(t.assignments.personId, real(DEMO_COPY.from)),
+    inArray(t.assignments.jobId, db.select({ id: t.jobs.id }).from(t.jobs).where(and(eq(t.jobs.scenarioId, copy), eq(t.jobs.originId, real(DEMO_COPY.job))))),
+  ));
   return made;
 }

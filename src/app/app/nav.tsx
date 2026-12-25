@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS: [string, string][] = [["/app", "Board"], ["/app/people", "Crew"], ["/app/jobs", "Jobs"], ["/app/settings", "Settings"]];
+const LINKS: [string, string][] = [["/app", "Board"], ["/app/people", "Crew"], ["/app/jobs", "Jobs"], ["/app/scenarios", "Scenarios"], ["/app/settings", "Settings"]];
 
 export function AppNav() {
   const path = usePathname();

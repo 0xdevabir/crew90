@@ -8,9 +8,11 @@ import {
   clashesOf, evaluateOne, evaluatePlan, fixesFor, jobAddsBreach, jobEnd, jobStart, needsOf, personInput, segmentsOf, withPerson, type Clash, type Plan, type PlanJob, type PlanPerson,
 } from "@/lib/plan";
 import { LABELS, longDate, parseDay, rangeText } from "@/lib/rules";
+import { planHref } from "@/lib/plan-href";
 import { or404, requireWorkspace } from "@/lib/server";
 import { ownJob } from "@/lib/services/jobs";
 import { loadPlan } from "@/lib/services/plan";
+import { CopyBar } from "../../copy-bar";
 import { assignAction, deleteJobAction, editPlanAction } from "../actions";
 import { JobForm } from "../job-form";
 import { OwnDates, RecordActual, Remove, Reopen } from "./crew-forms";
@@ -59,7 +61,8 @@ export default async function JobPage({ params }: Props) {
   const started = jobStart(job) <= plan.today;
   return (
     <div className="px-4 py-6 sm:px-6">
-      <p><Link className="link" href="/app/jobs">Jobs</Link></p>
+      <CopyBar scenario={plan.scenario} />
+      <p><Link className="link" href={planHref("/app/jobs", plan.scenario)}>Jobs</Link></p>
       <h1 className="mt-1">{job.name}</h1>
       <p className="mt-1 text-lg">{range(jobStart(job), jobEnd(job))}. {job.status === "confirmed" ? "Confirmed" : "Planned"}.</p>
       {job.note && <p className="mt-1 max-w-[70ch] whitespace-pre-line text-quiet">{job.note}</p>}
@@ -97,7 +100,7 @@ export default async function JobPage({ params }: Props) {
                           <span className="flex flex-col items-end gap-1"><LabelChip result={result} /><span className="link text-sm">Change</span></span>
                         </summary>
                         <div className="space-y-5 border-t border-dashed border-line pt-4 pb-6">
-                          {a.done ? <Reopen id={a.id} /> : (
+                          {a.done ? (plan.scenario.isLive ? <Reopen id={a.id} /> : <p className="text-quiet">Actual dates were recorded in the live plan. Change them there.</p>) : (
                             <>
                               <OwnDates id={a.id} name={person.name} arrive={a.arrive} depart={a.depart} start={longDate(parseDay(jobStart(job)))} end={longDate(parseDay(jobEnd(job)))} />
                               {started && plan.scenario.isLive && (

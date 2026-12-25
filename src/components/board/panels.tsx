@@ -7,6 +7,7 @@ import { LabelChip } from "@/components/label-chip";
 import { ResultNotices } from "@/components/notices";
 import { WindowDetailTable } from "@/components/window-panel";
 import { clashesOf, fixesFor, jobAddsBreach, jobEnd, jobsOf, jobStart, needsOf, segmentsOf, stayTitles, type Clash, type Edit, type Plan, type PlanJob, type PlanPerson } from "@/lib/plan";
+import { planHref } from "@/lib/plan-href";
 import { countryName, LABELS, LIMIT, longDate, maxStay, parseDay, rangeText, shortDate, type Day, type Include, type PersonResult } from "@/lib/rules";
 import type { overFirst } from "./board";
 
@@ -196,7 +197,7 @@ export function Overview({ plan, results, over, onPerson, onJob, links }: PanelP
           </ul>
         </section>
       )}
-      {plan.jobs.length === 0 && <p>No jobs yet. {links && <><Link className="link" href="/app/jobs/new">Add a job</Link> to see who can do it.</>}</p>}
+      {plan.jobs.length === 0 && <p>No jobs yet. {links && <><Link className="link" href={planHref("/app/jobs/new", plan.scenario)}>Add a job</Link> to see who can do it.</>}</p>}
       <p className="text-sm text-quiet">Choose a person or a job on the board to see the count behind it.</p>
       <ResultNotices exemptions={plan.people.some((p) => p.exemptions.length > 0)} />
     </div>

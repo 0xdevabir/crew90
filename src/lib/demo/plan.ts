@@ -3,6 +3,8 @@ import { addDays, DEFAULT_CONFIG, DEFAULT_MARGIN, type CountryCode } from "../ru
 
 /** An invented company with invented people. The landing page shows it and the demo workspace is seeded from it. */
 export const DEMO_NAME = "Northlight Rigging (demo)";
+/** The demo also has a copy of the plan with one swap in it, so there is something to compare. */
+export const DEMO_COPY = { name: "Ade covers the arena tour", job: "arena", from: "mira", to: "ade" };
 
 /** Country, first day, last day (null for no exit yet) and what it was for. Days are counted from today. */
 type Trip = [CountryCode, number, number | null, string];

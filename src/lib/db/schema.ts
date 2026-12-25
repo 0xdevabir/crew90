@@ -99,6 +99,8 @@ export const jobs = sqliteTable("jobs", {
   name: text("name").notNull(),
   status: text("status").$type<"planned" | "confirmed">().notNull(),
   note: text("note").notNull().default(""),
+  /** In a copy: the job it was first copied from. Lets actual dates recorded once count in every plan. */
+  originId: text("origin_id"),
   createdAt: createdAt(),
 }, (t) => [index("jobs_scenario").on(t.scenarioId)]);
 

@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `origin_id` text;
