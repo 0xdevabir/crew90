@@ -1,5 +1,5 @@
 import type { Day, PersonResult } from "@/lib/rules";
-import { countryName, dayRows, FIRST_RESULT_DAY, LIMIT, longDate, rangeText, shortDate, WEEKDAYS, dayParts } from "@/lib/rules";
+import { countryName, dayRows, FIRST_RESULT_DAY, LIMIT, rangeText, shortDate, WEEKDAYS, dayParts } from "@/lib/rules";
 import { Cross } from "./label-chip";
 
 /** Every day of every stay with the days used on it. One group per stay, newest first. */
@@ -37,14 +37,15 @@ export function DayLedger({ result, titles, onDay, openAll = false }: {
                       <span className="flex items-center gap-1 font-medium">
                         {r.breach && <><Cross /><span className="sr-only">Over: </span></>}
                         {r.inArea ? r.used : r.excluded ? "left out" : "–"}
+                        <span className="sr-only">{r.inArea ? " days used" : r.excluded ? "" : " not counted"}{onDay && ". Show this count"}</span>
                       </span>
                     </>
                   );
-                  const cls = `flex w-full break-inside-avoid justify-between px-1.5 py-0.5 text-left ${r.breach ? "bg-over text-white" : ""}`;
+                  const cls = `relative flex w-full break-inside-avoid justify-between px-1.5 py-0.5 text-left ${r.breach ? "bg-over text-white" : ""}`;
                   return (
                     <li key={r.day}>
                       {onDay ? (
-                        <button type="button" className={`${cls} hover:outline hover:outline-ink`} onClick={() => onDay(r.day)} aria-label={`${longDate(r.day)}, ${r.inArea ? `${r.used} days used` : "not counted"}${r.breach ? ", over" : ""}. Show this count`}>
+                        <button type="button" className={`${cls} hover:outline hover:outline-ink`} onClick={() => onDay(r.day)}>
                           {text}
                         </button>
                       ) : (

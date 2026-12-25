@@ -6,21 +6,21 @@ import { countryName, formatDay, LIMIT, longDate, rangeText, tryParseDay, window
 export function DateStepper({ day, onDay, min, max, id = "count-date" }: { day: Day; onDay: (d: Day) => void; min: Day; max: Day; id?: string }) {
   const go = (d: Day) => onDay(Math.min(Math.max(d, min), max));
   const step = (n: number, text: string, label: string) => (
-    <button type="button" className="btn btn-small px-2.5" onClick={() => go(day + n)} aria-label={label} disabled={n < 0 ? day <= min : day >= max}>
-      {text}
+    <button type="button" className="btn btn-small px-2.5" onClick={() => go(day + n)} disabled={n < 0 ? day <= min : day >= max}>
+      {text}<span className="sr-only">{label}</span>
     </button>
   );
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {step(-7, "−7", "One week earlier")}
-      {step(-1, "−1", "One day earlier")}
+      {step(-7, "−7", " days, one week earlier")}
+      {step(-1, "−1", " day, one day earlier")}
       <label className="sr-only" htmlFor={id}>Date being counted</label>
       <input
         id={id} type="date" className="field min-h-9 w-auto py-0.5" value={formatDay(day)} min={formatDay(min)} max={formatDay(max)}
         onChange={(e) => { const d = tryParseDay(e.target.value); if (d !== null) go(d); }}
       />
-      {step(1, "+1", "One day later")}
-      {step(7, "+7", "One week later")}
+      {step(1, "+1", " day, one day later")}
+      {step(7, "+7", " days, one week later")}
     </div>
   );
 }

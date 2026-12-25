@@ -19,7 +19,7 @@ export function PhoneList({ ids, ...shared }: PanelProps & { ids: string[] }) {
       <ul className="panel divide-y divide-line">
         {ids.map((id) => <PhonePerson key={id} {...shared} person={people.get(id)!} />)}
       </ul>
-      <div className="mt-4"><ResultNotices exemptions={ids.some((id) => people.get(id)!.exemptions.length > 0)} /></div>
+      <div className="mt-4"><ResultNotices exemptions={ids.some((id) => people.get(id)!.exemptions.length > 0) && "several"} /></div>
     </>
   );
 }

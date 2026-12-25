@@ -28,13 +28,13 @@ export function FixList({ job, person, role, fixes, apply }: {
         {lastExit ? (
           <li className="flex items-center justify-between gap-3 py-2">
             <span><span className="block font-medium">Leave by {longDate(lastExit.day)}</span><span className="text-quiet">The last day on this job that still fits.</span></span>
-            {apply(lastExit.edit, "Leave then", `${person.name} leaves by ${longDate(lastExit.day)}`)}
+            {apply(lastExit.edit, "Leave then", `Leave then: ${person.name} leaves by ${longDate(lastExit.day)}`)}
           </li>
         ) : <li className="py-2 text-quiet">Leaving early does not help.</li>}
         {crewMove ? (
           <li className="flex items-center justify-between gap-3 py-2">
             <span><span className="block font-medium">Start on {longDate(crewMove.start)}</span><span className="text-quiet">{alone ? `${days(crewMove.days)}.` : `The first start the whole crew can do, ${days(crewMove.days)}.`}</span></span>
-            {apply(crewMove.edit, "Move job", `Move ${job.name} to start on ${longDate(crewMove.start)}`)}
+            {apply(crewMove.edit, "Move", `Move ${job.name} to start on ${longDate(crewMove.start)}`)}
           </li>
         ) : <li className="py-2 text-quiet">{alone ? "No later start works for this job." : "No later start works for the whole crew."}</li>}
         {!alone && personStart !== null && personStart !== crewMove?.start && <li className="py-2 text-quiet">{person.name} alone could start on {longDate(personStart)}.</li>}

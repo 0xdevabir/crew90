@@ -127,7 +127,7 @@ One feature = one commit and push. Every feature includes its validation, empty 
 - [x] **F12 Scenarios.** Copy, edit, compare, make live. *Done when* tests show the live plan is unchanged by edits to a copy.
 - [x] **F13 Personal links and corrections.** Create, copy, cancel, traveller page, review page. *Done when* a traveller cannot see another person, and expired, cancelled and wrong links look the same.
 - [x] **F14 Outputs and privacy.** Print pages, CSV, `.ics`, workspace export, delete person and workspace, old-stay clean-up. *Done when* the `.ics` end date is the next day, long lines are folded, CSV cells are made safe, and deleting leaves no rows behind.
-- [ ] **F15 Landing page and finish.** Landing page, privacy page, 404 and error pages, accessibility and 390 px pass, full README. *Done when* a clean install, build, all tests and the whole core workflow in the running app have been checked.
+- [x] **F15 Landing page and finish.** Landing page, privacy page, 404 and error pages, accessibility and 390 px pass, full README. *Done when* a clean install, build, all tests and the whole core workflow in the running app have been checked.
 
 If time runs short, cut in this order: scenario "make live", whole-crew date search, workspace JSON export. Never cut F2, F3, the notices or ownership checks.
 
@@ -149,3 +149,4 @@ If time runs short, cut in this order: scenario "make live", whole-crew date sea
 - **"Must leave by"** is worked out for each unbroken run of counted days: the last day that stays within the limit with later trips still possible, if no other dates change. Someone with an open check gets "(check first)" in the calendar title.
 - **Traveller links.** One working link per person; a new one replaces the old. The page shows no day count and no notes, has no free-text field, and lists only trips from the last 365 days.
 - **No prices are shown anywhere.** The plan asked for "planned pricing" on the landing page; the brief for the build said no prices.
+- **Browser tests are part of the repository.** `pnpm test:e2e` builds the app and runs the core workflow, width checks and accessibility checks. The plan only asked for a manual pass.

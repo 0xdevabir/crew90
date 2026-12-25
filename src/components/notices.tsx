@@ -1,17 +1,17 @@
-import { NOTICE_EXEMPTION, NOTICE_OFFICERS, NOTICE_WORK } from "@/lib/notice-text";
+import { NOTICE_EXEMPTION, NOTICE_EXEMPTIONS_OUT, NOTICE_OFFICERS, NOTICE_WORK } from "@/lib/notice-text";
 
 export const CALCULATOR_URL = "https://home-affairs.ec.europa.eu/policies/schengen/border-crossing/short-stay-calculator_en";
 export const EES_CHECK_URL = "https://travel-europe.europa.eu/ees/check-how-long-you-can-stay";
 
 export { NOTICE_EXEMPTION, NOTICE_OFFICERS, NOTICE_WORK };
 
-/** Goes directly beside a result. */
-export function ResultNotices({ exemptions = false }: { exemptions?: boolean }) {
+/** Goes directly beside a result. Use "several" when the result is about more than one person. */
+export function ResultNotices({ exemptions = false }: { exemptions?: boolean | "several" }) {
   return (
     <div className="border-l-4 border-ink bg-page px-3 py-2.5 text-sm">
       <p><strong className="font-medium">Border officers decide.</strong> {NOTICE_OFFICERS}</p>
       <p className="mt-1.5"><strong className="font-medium">Staying is not working.</strong> {NOTICE_WORK}</p>
-      {exemptions && <p className="mt-1.5"><strong className="font-medium">Exemptions are yours.</strong> {NOTICE_EXEMPTION}</p>}
+      {exemptions && <p className="mt-1.5"><strong className="font-medium">Exemptions are yours.</strong> {exemptions === "several" ? NOTICE_EXEMPTIONS_OUT : NOTICE_EXEMPTION}</p>}
     </div>
   );
 }

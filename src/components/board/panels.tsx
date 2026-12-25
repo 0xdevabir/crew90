@@ -109,7 +109,7 @@ export function JobPanel({ plan, results, job, moving, onMove, onPerson, links }
   const crew = job.assignments.map((a) => ({ a, person: people.get(a.personId)!, result: results.get(a.personId)! }))
     .sort((x, y) => LABELS.indexOf(x.result.label) - LABELS.indexOf(y.result.label) || x.person.name.localeCompare(y.person.name));
   const needs = needsOf(plan, job);
-  const step = (n: number, text: string, label: string) => <button type="button" className="btn btn-small flex-1" onClick={() => onMove(n)} aria-label={label}>{text}</button>;
+  const step = (n: number, text: string, label: string) => <button type="button" className="btn btn-small flex-1" onClick={() => onMove(n)} aria-label={`${text}, ${label}`}>{text}</button>;
   return (
     <div className="space-y-4">
       <div>
@@ -152,7 +152,7 @@ export function JobPanel({ plan, results, job, moving, onMove, onPerson, links }
           </ul>
         )}
       </section>
-      <ResultNotices exemptions={crew.some((c) => c.person.exemptions.length > 0)} />
+      <ResultNotices exemptions={crew.some((c) => c.person.exemptions.length > 0) && "several"} />
       {links && <p><Link className="link" href={`/app/jobs/${job.id}`}>Edit legs and crew</Link></p>}
     </div>
   );
@@ -199,7 +199,7 @@ export function Overview({ plan, results, over, onPerson, onJob, links }: PanelP
       )}
       {plan.jobs.length === 0 && <p>No jobs yet. {links && <><Link className="link" href={planHref("/app/jobs/new", plan.scenario)}>Add a job</Link> to see who can do it.</>}</p>}
       <p className="text-sm text-quiet">Choose a person or a job on the board to see the count behind it.</p>
-      <ResultNotices exemptions={plan.people.some((p) => p.exemptions.length > 0)} />
+      <ResultNotices exemptions={plan.people.some((p) => p.exemptions.length > 0) && "several"} />
     </div>
   );
 }

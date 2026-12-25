@@ -31,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <main id="main" className="flex-1">{children}</main>
       <footer className="border-t border-line px-4 py-4 text-sm text-quiet sm:px-6 print:hidden">
         <p className="max-w-[90ch]">{NOTICE_OFFICERS} {NOTICE_WORK}</p>
+        <p className="mt-2 flex flex-wrap gap-x-5"><Link className="link" href="/method">How it counts</Link><Link className="link" href="/privacy">Privacy</Link></p>
       </footer>
     </div>
   );

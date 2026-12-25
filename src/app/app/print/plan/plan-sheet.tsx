@@ -45,7 +45,7 @@ export function PlanSheet({ plan, name }: { plan: Plan; name: string }) {
       )}
       <div className="mt-3"><TimelineLegend /></div>
 
-      <div className="relative overflow-x-auto print:overflow-visible">
+      <div className="relative overflow-x-auto print:overflow-visible" tabIndex={0} role="region" aria-label="Board">
         <table className="sheet mt-8 min-w-[44rem] break-before-page print:mt-0 print:min-w-0">
           <caption>Everyone</caption>
           <thead><tr><th>Name</th><th>Result</th><th>Must leave by</th><th>To check</th></tr></thead>
